@@ -145,9 +145,19 @@ function GameOverUI.Init(ctx: GameOverUIContext): GameOverController
 	PetSimMenuTheme.ApplyPanelFrame(Panel, { isCompact = false, cornerRadius = 18, strokeThickness = 3.5 })
 
 	local panelConstraint = Instance.new("UISizeConstraint")
-	panelConstraint.MinSize = Vector2.new(300, 280)
-	panelConstraint.MaxSize = Vector2.new(660, 456)
+	panelConstraint.MinSize = Vector2.new(320, 260)
+	panelConstraint.MaxSize = Vector2.new(1020, 700)
 	panelConstraint.Parent = Panel
+
+	-- UIScale dédié à l'ouverture (évite de tweener Panel.Size et de recalculer le layout)
+	local GameOverAnimScale = Instance.new("UIScale")
+	GameOverAnimScale.Name = "GameOverAnimScale"
+	GameOverAnimScale.Scale = 1
+	GameOverAnimScale.Parent = Panel
+
+	local activePanelOpenTween: Tween? = nil
+	local activeBackdropTween: Tween? = nil
+	local gameOverAnimToken = 0
 
 	-- Conteneur interne dédié aux marges (>= 12 px) pour respecter UISkinHelper
 	local Content = Instance.new("Frame")
@@ -497,7 +507,23 @@ function GameOverUI.Init(ctx: GameOverUIContext): GameOverController
 		end
 	end
 
+	local function cancelOpenTweens()
+		gameOverAnimToken += 1
+		if activePanelOpenTween then
+			activePanelOpenTween:Cancel()
+			activePanelOpenTween = nil
+		end
+		if activeBackdropTween then
+			activeBackdropTween:Cancel()
+			activeBackdropTween = nil
+		end
+	end
+	uiTrove:Add(cancelOpenTweens)
+
 	local function hide()
+		cancelOpenTweens()
+		GameOverAnimScale.Scale = 1
+		Backdrop.BackgroundTransparency = 0.42
 		Backdrop.Visible = false
 		lastRenderedSignature = ""
 	end
@@ -623,11 +649,48 @@ function GameOverUI.Init(ctx: GameOverUIContext): GameOverController
 			if ctx.CloseAllPanels then
 				ctx.CloseAllPanels()
 			end
+			cancelOpenTweens()
+			local token = gameOverAnimToken
 			Backdrop.Visible = true
-			Panel.Size = UDim2.fromScale(0.74, 0.78)
-			TweenService:Create(Panel, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Size = UDim2.fromScale(0.80, 0.84),
-			}):Play()
+			local reduced = type(PetSimMenuTheme.IsReducedMotion) == "function" and PetSimMenuTheme.IsReducedMotion()
+			if reduced then
+				GameOverAnimScale.Scale = 1
+				Backdrop.BackgroundTransparency = 0.42
+				return
+			end
+			-- Ouverture par UIScale (0.96 -> 1.0, 0.24s Quart Out) + fade du fond
+			GameOverAnimScale.Scale = 0.96
+			Backdrop.BackgroundTransparency = 1
+			local bgTw = TweenService:Create(
+				Backdrop,
+				TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ BackgroundTransparency = 0.42 }
+			)
+			local scTw = TweenService:Create(
+				GameOverAnimScale,
+				TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+				{ Scale = 1 }
+			)
+			activeBackdropTween = bgTw
+			activePanelOpenTween = scTw
+			bgTw.Completed:Connect(function()
+				if activeBackdropTween == bgTw then
+					activeBackdropTween = nil
+				end
+				if gameOverAnimToken == token then
+					Backdrop.BackgroundTransparency = 0.42
+				end
+			end)
+			scTw.Completed:Connect(function()
+				if activePanelOpenTween == scTw then
+					activePanelOpenTween = nil
+				end
+				if gameOverAnimToken == token then
+					GameOverAnimScale.Scale = 1
+				end
+			end)
+			bgTw:Play()
+			scTw:Play()
 		end
 	end
 

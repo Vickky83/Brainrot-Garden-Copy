@@ -166,11 +166,7 @@ function StealSeedUI.Init(ctx: StealUIContext)
 	ActionButton.Position = UDim2.fromScale(1, 0.5)
 	ActionButton.Size = UDim2.fromOffset(148, 36)
 	ActionButton.BackgroundColor3 = COLORS.AccentGreen
-	ActionButton.Font = Enum.Font.GothamBlack
-	ActionButton.TextScaled = true
-	ActionButton.TextSize = 13
-	ActionButton.TextColor3 = Color3.new(1, 1, 1)
-	ActionButton.Text = "🏃 Y aller"
+	ActionButton.Text = ""
 	ActionButton.AutoButtonColor = true
 	ActionButton.ZIndex = 20
 	ActionButton.Parent = Banner
@@ -184,16 +180,33 @@ function StealSeedUI.Init(ctx: StealUIContext)
 	actionBtnGradient.Enabled = false
 	actionBtnGradient.Parent = ActionButton
 
+	-- Texte porté par un TextLabel enfant pour éviter que GlossyGreenGradient ne teinte le texte
+	local ActionBtnLabel = Instance.new("TextLabel")
+	ActionBtnLabel.Name = "ActionBtnLabel"
+	ActionBtnLabel.BackgroundTransparency = 1
+	ActionBtnLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	ActionBtnLabel.Position = UDim2.fromScale(0.5, 0.5)
+	ActionBtnLabel.Size = UDim2.new(1, -6, 1, -2)
+	ActionBtnLabel.Font = Enum.Font.GothamBlack
+	ActionBtnLabel.TextScaled = true
+	ActionBtnLabel.TextSize = 13
+	ActionBtnLabel.TextColor3 = Color3.new(1, 1, 1)
+	ActionBtnLabel.Text = "🏃 Y aller"
+	ActionBtnLabel.Active = false
+	ActionBtnLabel.Selectable = false
+	ActionBtnLabel.ZIndex = 21
+	ActionBtnLabel.Parent = ActionButton
+
 	local actionTextStroke = Instance.new("UIStroke")
 	actionTextStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	actionTextStroke.Color = Color3.fromRGB(13, 22, 34)
 	actionTextStroke.Thickness = 1.6
-	actionTextStroke.Parent = ActionButton
+	actionTextStroke.Parent = ActionBtnLabel
 
 	local actionTextConstraint = Instance.new("UITextSizeConstraint")
-	actionTextConstraint.MinTextSize = 8
+	actionTextConstraint.MinTextSize = 10
 	actionTextConstraint.MaxTextSize = 13
-	actionTextConstraint.Parent = ActionButton
+	actionTextConstraint.Parent = ActionBtnLabel
 
 	local isCompactBanner = false
 
@@ -220,27 +233,27 @@ function StealSeedUI.Init(ctx: StealUIContext)
 		local topY = math.max(compassBottom, bossBottom) + 4
 
 		if isCompact then
-			titleTextConstraint.MinTextSize = 8
-			titleTextConstraint.MaxTextSize = 11
-			subTextConstraint.MinTextSize = 7
-			subTextConstraint.MaxTextSize = 10
-			bannerPadding.PaddingTop = UDim.new(0, 2)
-			bannerPadding.PaddingBottom = UDim.new(0, 2)
+			titleTextConstraint.MinTextSize = 10
+			titleTextConstraint.MaxTextSize = 12
+			subTextConstraint.MinTextSize = 10
+			subTextConstraint.MaxTextSize = 11
+			bannerPadding.PaddingTop = UDim.new(0, 3)
+			bannerPadding.PaddingBottom = UDim.new(0, 3)
 			bannerPadding.PaddingLeft = UDim.new(0, 8)
 			bannerPadding.PaddingRight = UDim.new(0, 6)
-			ActionButton.Size = UDim2.fromOffset(58, 22)
-			TitleLabel.Size = UDim2.new(1, -66, 0, 13)
-			SubLabel.Position = UDim2.fromOffset(0, 13)
-			SubLabel.Size = UDim2.new(1, -66, 0, 11)
+			ActionButton.Size = UDim2.fromOffset(74, 30)
+			TitleLabel.Size = UDim2.new(1, -82, 0, 16)
+			SubLabel.Position = UDim2.fromOffset(0, 16)
+			SubLabel.Size = UDim2.new(1, -82, 0, 14)
 			Banner.Position = UDim2.new(0.5, 0, 0, topY)
-			Banner.Size = UDim2.fromOffset(256, 28)
-			BannerConstraint.MinSize = Vector2.new(240, 28)
-			BannerConstraint.MaxSize = Vector2.new(280, 32)
+			Banner.Size = UDim2.fromOffset(276, 38)
+			BannerConstraint.MinSize = Vector2.new(256, 38)
+			BannerConstraint.MaxSize = Vector2.new(300, 40)
 		else
-			titleTextConstraint.MinTextSize = 10
-			titleTextConstraint.MaxTextSize = 13
-			subTextConstraint.MinTextSize = 9
-			subTextConstraint.MaxTextSize = 11
+			titleTextConstraint.MinTextSize = 11
+			titleTextConstraint.MaxTextSize = 14
+			subTextConstraint.MinTextSize = 10
+			subTextConstraint.MaxTextSize = 12
 			bannerPadding.PaddingTop = UDim.new(0, 4)
 			bannerPadding.PaddingBottom = UDim.new(0, 4)
 			bannerPadding.PaddingLeft = UDim.new(0, 12)
@@ -484,7 +497,7 @@ function StealSeedUI.Init(ctx: StealUIContext)
 				else string.format("%s%s", seedLabel, desktopTimeSuffix)
 			ActionButton.BackgroundColor3 = Color3.new(1, 1, 1)
 			actionBtnGradient.Enabled = true
-			ActionButton.Text = "🏃 Y aller"
+			ActionBtnLabel.Text = "🏃 Y aller"
 			updateParcelGuide(false)
 		elseif carrierId == LocalPlayer.UserId then
 			BannerStroke.Color = COLORS.AccentLime
@@ -506,13 +519,13 @@ function StealSeedUI.Init(ctx: StealUIContext)
 			local cdLeft = math.max(0, shieldCooldownSec - (os.clock() - lastShieldTrigger))
 			if shieldLeft > 0.1 then
 				ActionButton.BackgroundColor3 = Color3.fromRGB(48, 178, 224)
-				ActionButton.Text = string.format("🛡️ Actif (%.1fs)", shieldLeft)
+				ActionBtnLabel.Text = string.format("🛡️ Actif (%.1fs)", shieldLeft)
 			elseif cdLeft > 0.1 then
 				ActionButton.BackgroundColor3 = Color3.fromRGB(72, 86, 108)
-				ActionButton.Text = string.format("🛡️ Recharge %ds", math.ceil(cdLeft))
+				ActionBtnLabel.Text = string.format("🛡️ Recharge %ds", math.ceil(cdLeft))
 			else
 				ActionButton.BackgroundColor3 = Color3.fromRGB(42, 165, 220)
-				ActionButton.Text = "🛡️ Bouclier (R)"
+				ActionBtnLabel.Text = "🛡️ Bouclier (R)"
 			end
 			updateParcelGuide(true)
 		else
@@ -536,10 +549,10 @@ function StealSeedUI.Init(ctx: StealUIContext)
 			local cdLeft = math.max(0, shoveCooldownSec - (os.clock() - lastShoveTrigger))
 			if cdLeft > 0.1 then
 				ActionButton.BackgroundColor3 = Color3.fromRGB(92, 68, 86)
-				ActionButton.Text = string.format("🥊 %.1fs", cdLeft)
+				ActionBtnLabel.Text = string.format("🥊 %.1fs", cdLeft)
 			else
 				ActionButton.BackgroundColor3 = Color3.fromRGB(218, 52, 118)
-				ActionButton.Text = "🥊 Bousculer (F)"
+				ActionBtnLabel.Text = "🥊 Bousculer (F)"
 			end
 			updateParcelGuide(false)
 		end

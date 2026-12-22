@@ -543,38 +543,46 @@ function RetentionUI.Init(ctx: RetentionUIContext): RetentionController
 		local cam = Workspace.CurrentCamera
 		local vpY = if cam and cam.ViewportSize.Y > 0 then cam.ViewportSize.Y else ScreenGui.AbsoluteSize.Y
 		local guiH = ScreenGui.AbsoluteSize.Y
+		local isUltraCompact = (vpY > 0 and vpY < 390) or (guiH > 0 and guiH <= 290)
 		local isCompactViewport = (vpY > 0 and vpY < 450) or (guiH > 0 and guiH <= 320)
+		local isLargeDesktop = vpY >= 1300
+		local closeSz = if isUltraCompact then 36 elseif isCompactViewport then 44 else 40
 
 		if isCompactViewport then
 			RetentionPanel.Position = UDim2.fromScale(0.5, 0.5)
 			RetentionPanel.Size = UDim2.fromScale(0.95, 0.94)
 			RetentionSizeConstraint.MinSize = Vector2.new(300, 248)
+			RetentionSizeConstraint.MaxSize = Vector2.new(900, 600)
 			RetentionHeaderRibbon.AnchorPoint = Vector2.new(0.5, 0)
-			RetentionHeaderRibbon.Position = UDim2.new(0.5, 0, 0, 2)
-			RetentionHeaderRibbon.Size = UDim2.new(0.44, 0, 0, 28)
-			RibbonConstraint.MinSize = Vector2.new(150, 26)
+			RetentionHeaderRibbon.Position = UDim2.new(0.5, 0, 0, 4)
+			RetentionHeaderRibbon.Size = UDim2.new(0.44, 0, 0, if isUltraCompact then 30 else 34)
+			RibbonConstraint.MinSize = Vector2.new(150, 28)
 			RetentionTitle.TextSize = 14
-			RetentionCloseBtn.Size = UDim2.fromOffset(26, 26)
-			RetentionCloseBtn.Position = UDim2.new(1, -12, 0, 6)
-			SubHeaderBar.Position = UDim2.fromOffset(12, 32)
-			SubHeaderBar.Size = UDim2.new(1, -24, 0, 28)
-			ContentTub.Position = UDim2.fromOffset(12, 64)
-			ContentTub.Size = UDim2.new(1, -24, 1, -72)
+			RetentionCloseBtn.Size = UDim2.fromOffset(closeSz, closeSz)
+			RetentionCloseBtn.Position = UDim2.new(1, -10, 0, 4)
+			local subY = if isUltraCompact then 44 else 52
+			local subH = if isUltraCompact then 30 else 34
+			SubHeaderBar.Position = UDim2.fromOffset(12, subY)
+			SubHeaderBar.Size = UDim2.new(1, -24, 0, subH)
+			local tubY = subY + subH + 4
+			ContentTub.Position = UDim2.fromOffset(12, tubY)
+			ContentTub.Size = UDim2.new(1, -24, 1, -(tubY + 8))
 		else
 			RetentionPanel.Position = UDim2.fromScale(0.5, 0.52)
 			RetentionPanel.Size = UDim2.fromScale(0.84, 0.80)
 			RetentionSizeConstraint.MinSize = Vector2.new(320, 300)
+			RetentionSizeConstraint.MaxSize = if isLargeDesktop then Vector2.new(1080, 720) else Vector2.new(900, 600)
 			RetentionHeaderRibbon.AnchorPoint = Vector2.new(0.5, 0.5)
 			RetentionHeaderRibbon.Position = UDim2.new(0.5, 0, 0, -6)
 			RetentionHeaderRibbon.Size = UDim2.new(0.46, 0, 0, 48)
 			RibbonConstraint.MinSize = Vector2.new(210, 42)
 			RetentionTitle.TextSize = 19
-			RetentionCloseBtn.Size = UDim2.fromOffset(38, 38)
+			RetentionCloseBtn.Size = UDim2.fromOffset(closeSz, closeSz)
 			RetentionCloseBtn.Position = UDim2.new(1, -14, 0, 12)
-			SubHeaderBar.Position = UDim2.fromOffset(20, 46)
+			SubHeaderBar.Position = UDim2.fromOffset(20, 56)
 			SubHeaderBar.Size = UDim2.new(1, -40, 0, 40)
-			ContentTub.Position = UDim2.fromOffset(20, 94)
-			ContentTub.Size = UDim2.new(1, -40, 1, -110)
+			ContentTub.Position = UDim2.fromOffset(20, 102)
+			ContentTub.Size = UDim2.new(1, -40, 1, -118)
 		end
 	end
 	updateRetentionResponsiveLayout()
@@ -1562,7 +1570,7 @@ function RetentionUI.Init(ctx: RetentionUIContext): RetentionController
 
 		if claimed then
 			handle.statusBadge.Visible = true
-			handle.statusBadge.Text = "✓ REÇU"
+			handle.statusBadge.Text = "REÇU"
 			handle.statusBadge.BackgroundColor3 = ThemePalette.GreenAccent
 			handle.statusBadge.TextColor3 = ThemePalette.TextWhite
 		elseif isReady then

@@ -18,6 +18,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local SharedFolder = ReplicatedStorage:WaitForChild("Shared")
 local UIThemeAssets = (require :: any)(SharedFolder:WaitForChild("UIThemeAssets"))
@@ -532,8 +533,24 @@ function UISkinHelper.ApplyButtonSkin(target: GuiObject, variant: ButtonVariant?
 				)
 			end
 
+			local function hasHoverPointer(): boolean
+				local mouseOk, mouseEnabled = pcall(function()
+					return UserInputService.MouseEnabled
+				end)
+				if not (mouseOk and mouseEnabled) then
+					return false
+				end
+				local prefOk, prefInput = pcall(function()
+					return (UserInputService :: any).PreferredInput
+				end)
+				if prefOk and prefInput == (Enum :: any).PreferredInput.Touch then
+					return false
+				end
+				return true
+			end
+
 			binding.trove:Connect(btn.MouseEnter, function()
-				if UIThemeAssets.IsSkinEnabled() and binding.hoverEnabled then
+				if UIThemeAssets.IsSkinEnabled() and binding.hoverEnabled and btn.Active and hasHoverPointer() then
 					setTint(binding.baseImageColor:Lerp(Color3.new(1, 1, 1), 0.14))
 				end
 			end)
@@ -543,13 +560,18 @@ function UISkinHelper.ApplyButtonSkin(target: GuiObject, variant: ButtonVariant?
 				end
 			end)
 			binding.trove:Connect(btn.MouseButton1Down, function()
-				if UIThemeAssets.IsSkinEnabled() and binding.hoverEnabled then
+				if UIThemeAssets.IsSkinEnabled() and binding.hoverEnabled and btn.Active then
 					setTint(scaleColor(binding.baseImageColor, 0.82))
 				end
 			end)
 			binding.trove:Connect(btn.MouseButton1Up, function()
 				if UIThemeAssets.IsSkinEnabled() and binding.hoverEnabled then
-					setTint(binding.baseImageColor:Lerp(Color3.new(1, 1, 1), 0.1))
+					-- Sur tactile, toujours restaurer la teinte de base pour éviter un bouton éclairci bloqué
+					if hasHoverPointer() and btn.Active then
+						setTint(binding.baseImageColor:Lerp(Color3.new(1, 1, 1), 0.08))
+					else
+						setTint(binding.baseImageColor)
+					end
 				end
 			end)
 		end
@@ -975,7 +997,7 @@ function UISkinHelper.ApplyThemeBanner(target: GuiObject, themeKey: string, opts
 		stroke.Parent = lbl
 
 		local sizeConstraint = Instance.new("UITextSizeConstraint")
-		sizeConstraint.MinTextSize = 10
+		sizeConstraint.MinTextSize = 11
 		sizeConstraint.MaxTextSize = if opts and opts.textSize then opts.textSize else 22
 		sizeConstraint.Parent = lbl
 

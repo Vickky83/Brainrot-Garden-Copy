@@ -251,6 +251,10 @@ function SettingsUI.Init(ctx: SettingsUIContext): SettingsUIHandle
 		if VFXManager and type(VFXManager.SetQuality) == "function" then
 			VFXManager.SetQuality(s.vfxQuality)
 		end
+		-- Synchronise les micro-animations UI avec la qualité VFX (accessibilité / mode Léger)
+		if PetSimMenuTheme and type(PetSimMenuTheme.SetReducedMotion) == "function" then
+			PetSimMenuTheme.SetReducedMotion(s.vfxQuality == "Leger")
+		end
 	end
 
 	local function detectWeakMobile(): boolean

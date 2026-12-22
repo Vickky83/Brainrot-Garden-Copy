@@ -38,7 +38,33 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+
+-- Détecte un vrai pointeur souris capable de survol (protégé par pcall pour tests headless)
+local function hasHoverPointer(): boolean
+	local mouseOk, mouseEnabled = pcall(function()
+		return UserInputService.MouseEnabled
+	end)
+	if not (mouseOk and mouseEnabled) then
+		return false
+	end
+	local prefOk, prefInput = pcall(function()
+		return (UserInputService :: any).PreferredInput
+	end)
+	if prefOk and prefInput == (Enum :: any).PreferredInput.Touch then
+		return false
+	end
+	return true
+end
+
+-- Vérifie si un clavier physique est actif (masque les badges 1-9 sur mobile tactile)
+local function hasPhysicalKeyboard(): boolean
+	local ok, enabled = pcall(function()
+		return UserInputService.KeyboardEnabled
+	end)
+	return ok and enabled == true
+end
 
 local SharedFolder = ReplicatedStorage:WaitForChild("Shared")
 local Trove = (require :: any)(SharedFolder:WaitForChild("Trove"))
@@ -47,6 +73,60 @@ local ConfigEconomyAndRetention = (require :: any)(SharedFolder:WaitForChild("Co
 local AudioManager: any = (require :: any)(script.Parent:WaitForChild("AudioManager"))
 local GW2Components = (require :: any)(script.Parent:WaitForChild("GW2Components"))
 local PetSimMenuTheme: any = (require :: any)(script.Parent:WaitForChild("PetSimMenuTheme"))
+
+-- Micro-enfoncement tactile 0.96 (Quad Out 0.10 s) et retour propre 1.0 (0.16 s / 0.14 s), annulé proprement via Trove
+local function wireMicroPress(trove: any, btn: GuiButton)
+	local existing = btn:FindFirstChild("MicroPressScale")
+	local scaleObj: UIScale
+	if existing and existing:IsA("UIScale") then
+		scaleObj = existing
+	else
+		scaleObj = Instance.new("UIScale")
+		scaleObj.Name = "MicroPressScale"
+		scaleObj.Scale = 1
+		scaleObj.Parent = btn
+	end
+	local activeTween: Tween? = nil
+	local function animateTo(target: number, duration: number)
+		if activeTween then
+			activeTween:Cancel()
+			activeTween = nil
+		end
+		if PetSimMenuTheme.IsReducedMotion() or duration <= 0 then
+			scaleObj.Scale = target
+			return
+		end
+		local tw = TweenService:Create(
+			scaleObj,
+			TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Scale = target }
+		)
+		activeTween = tw
+		tw.Completed:Connect(function()
+			if activeTween == tw then
+				activeTween = nil
+			end
+		end)
+		tw:Play()
+	end
+	trove:Add(function()
+		if activeTween then
+			activeTween:Cancel()
+			activeTween = nil
+		end
+	end)
+	trove:Connect(btn.MouseButton1Down, function()
+		if btn.Active then
+			animateTo(0.96, 0.10)
+		end
+	end)
+	trove:Connect(btn.MouseButton1Up, function()
+		animateTo(1, 0.16)
+	end)
+	trove:Connect(btn.MouseLeave, function()
+		animateTo(1, 0.14)
+	end)
+end
 
 export type HotbarFilter = "All" | "Seeds" | "Hybrids" | "Tools"
 
@@ -956,6 +1036,7 @@ local function buildTopAndCenterSection(
 	end
 
 	UISkinHelper.ApplyButtonSkin(StartWaveButton, "Green", { sliceScale = 0.36 })
+	wireMicroPress(rootTrove, StartWaveButton)
 
 	rootTrove:Connect(StartWaveButton.MouseButton1Click, function()
 		AudioManager.PlayUI("Click")
@@ -1249,8 +1330,9 @@ local function buildTopAndCenterSection(
 	nextWaveHighlight.ZIndex = 16
 	nextWaveHighlight.Parent = NextWaveButton
 	UIHelpers.addCorner(nextWaveHighlight, 1)
+	wireMicroPress(rootTrove, NextWaveButton)
 	rootTrove:Connect(NextWaveButton.MouseEnter, function()
-		if not UIThemeAssets.IsSkinEnabled() then
+		if not UIThemeAssets.IsSkinEnabled() and hasHoverPointer() and NextWaveButton.Active then
 			NextWaveButton.BackgroundColor3 = Color3.fromRGB(92, 217, 101) -- #5CD965
 		end
 	end)
@@ -1453,7 +1535,7 @@ local function buildLeftAndMenuSection(
 		lbl.ZIndex = 13
 		lbl.Parent = btn
 		local lblConstraint = Instance.new("UITextSizeConstraint")
-		lblConstraint.MinTextSize = 8
+		lblConstraint.MinTextSize = 11
 		lblConstraint.MaxTextSize = 12
 		lblConstraint.Parent = lbl
 		local outline = addTextOutline(lbl, 1.4, GW2.InkOutline, 0.2)
@@ -1637,7 +1719,7 @@ local function buildLeftAndMenuSection(
 		JuiceBoostLabel.Parent = JuiceBoostContent
 
 		local juiceTextConstraint = Instance.new("UITextSizeConstraint")
-		juiceTextConstraint.MinTextSize = 9
+		juiceTextConstraint.MinTextSize = 11
 		juiceTextConstraint.MaxTextSize = 14
 		juiceTextConstraint.Parent = JuiceBoostLabel
 	end
@@ -1780,13 +1862,42 @@ local function buildLeftAndMenuSection(
 		end
 	end
 
+	-- UIScale dédié sur MenuDrawerContent (laisse ResponsiveScale intact sur MenuDrawer)
+	local drawerAnimScale = Instance.new("UIScale")
+	drawerAnimScale.Name = "DrawerAnimScale"
+	drawerAnimScale.Scale = 1
+	drawerAnimScale.Parent = MenuDrawerContent
+	local activeDrawerTween: Tween? = nil
+
 	local function setMenuDrawerOpen(openState: boolean)
 		local nextOpen = openState == true
 		if menuState.isMenuDrawerOpen == nextOpen then
 			return
 		end
 		menuState.isMenuDrawerOpen = nextOpen
+		if activeDrawerTween then
+			activeDrawerTween:Cancel()
+			activeDrawerTween = nil
+		end
 		MenuDrawer.Visible = nextOpen
+		if nextOpen and not PetSimMenuTheme.IsReducedMotion() then
+			drawerAnimScale.Scale = 0.95
+			local tw = TweenService:Create(
+				drawerAnimScale,
+				TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+				{ Scale = 1 }
+			)
+			activeDrawerTween = tw
+			tw.Completed:Connect(function()
+				if activeDrawerTween == tw then
+					activeDrawerTween = nil
+				end
+				drawerAnimScale.Scale = 1
+			end)
+			tw:Play()
+		else
+			drawerAnimScale.Scale = 1
+		end
 		-- Garde `☰ Menu` flottant sans boîte grise (simple teinte or quand ouvert)
 		local menuIcon = MenuButton:FindFirstChild("MenuIcon")
 		if menuIcon and menuIcon:IsA("ImageLabel") then
@@ -2050,6 +2161,7 @@ local function buildLeftAndMenuSection(
 				callbacks.OnToggleMoveMode()
 			end
 		end)
+		wireMicroPress(rootTrove, JuiceBoostBtn)
 		rootTrove:Connect(JuiceBoostBtn.MouseButton1Click, function()
 			AudioManager.PlayUI("Click")
 			closeMenuDrawer()
@@ -2547,9 +2659,10 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			then camBottom.ViewportSize.Y
 			elseif ScreenGui.AbsoluteSize.Y > 0 then ScreenGui.AbsoluteSize.Y
 			else 720
+		local isUltraCompactBottom = vpYNow > 0 and vpYNow < 390
 		local isCompactBottom = vpYNow > 0 and vpYNow < 450
 		local halfDockPx = math.round((ui.HotbarWrapper.Size.X.Offset * sc) * 0.5)
-		local menuBaseSize = if isCompactBottom then 66 else 54
+		local menuBaseSize = if isUltraCompactBottom then 62 elseif isCompactBottom then 56 else 54
 		ui.MenuButton.AnchorPoint = Vector2.new(1, 1)
 		ui.MenuButton.Size = UDim2.fromOffset(menuBaseSize, menuBaseSize)
 		ui.MenuButton.Position = UDim2.new(0.5, -(halfDockPx + 8), 1, -10)
@@ -2567,12 +2680,17 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 		local cam = Workspace.CurrentCamera
 		local vpX = if cam and cam.ViewportSize.X > 0 then cam.ViewportSize.X else 1280
 		local vpY = if cam and cam.ViewportSize.Y > 0 then cam.ViewportSize.Y else 720
+		local isUltraCompactViewport = vpY > 0 and vpY < 390
 		local isCompactViewport = vpY > 0 and vpY < 450
 		local safeScale = math.max(0.5, currentHudScale)
 
 		-- Marge sûre sur mobile `800×360` : laisse la place à `☰ Menu` à gauche et `Lancer vague`/Saut à droite
 		local widthRatio = if isCompactViewport then 0.54 else 0.72
-		local hardCap = if isCompactViewport then 480 else 860
+		local hardCap = if isUltraCompactViewport
+			then 440
+			elseif isCompactViewport then 480
+			elseif vpY >= 1300 then 920
+			else 860
 		local maxUnscaledWidth = math.min(hardCap, math.max(240, math.floor((vpX * widthRatio) / safeScale)))
 
 		local seedCount = 0
@@ -3069,8 +3187,9 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 				})
 			end
 
-			-- Numéro de raccourci `1–9` discret en coin haut-gauche
-			if index <= 9 then
+			-- Numéro de raccourci `1–9` discret en coin haut-gauche (masqué sur mobile tactile sans clavier)
+			local showKeyBadge = index <= 9 and hasPhysicalKeyboard()
+			if showKeyBadge then
 				local keyBadge = Instance.new("TextLabel")
 				keyBadge.Name = "KeyBadge"
 				keyBadge.Position = UDim2.fromOffset(5, 5)
@@ -3086,18 +3205,18 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 				UIHelpers.addCorner(keyBadge, 4)
 			end
 
-			-- Marqueur discret Favori / Hybride sous la touche (sans emoji surchargé)
+			-- Marqueur discret Favori / Hybride sous la touche (zéro tofu sur mobile)
 			if entry.isFavorite or entry.isCustom then
 				local tagLbl = Instance.new("TextLabel")
 				tagLbl.Name = "CustomTag"
-				tagLbl.Position = UDim2.fromOffset(5, if index <= 9 then 22 else 5)
-				tagLbl.Size = UDim2.fromOffset(15, 13)
+				tagLbl.Position = UDim2.fromOffset(5, if showKeyBadge then 22 else 5)
+				tagLbl.Size = if entry.isFavorite then UDim2.fromOffset(24, 14) else UDim2.fromOffset(16, 14)
 				tagLbl.BackgroundColor3 = if entry.isFavorite then GW2.GoldBg else GW2.SlateDeep
 				tagLbl.BackgroundTransparency = if entry.isFavorite then 0.08 else 0.18
 				tagLbl.Font = Enum.Font.GothamBlack
-				tagLbl.TextSize = 9
+				tagLbl.TextSize = 10
 				tagLbl.TextColor3 = if entry.isFavorite then GW2.TextOnGold else GW2.CyanText
-				tagLbl.Text = if entry.isFavorite then "★" else "H"
+				tagLbl.Text = if entry.isFavorite then "FAV" else "H"
 				tagLbl.ZIndex = 17
 				tagLbl.Parent = slotBtn
 				UIHelpers.addCorner(tagLbl, 4)
@@ -3147,7 +3266,7 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			costLabel.Size = UDim2.new(1, -6, 1, 0)
 			costLabel.Font = Enum.Font.GothamBold
 			costLabel.TextSize = 15
-			costLabel.TextTruncate = Enum.TextTruncate.AtEnd
+			costLabel.TextTruncate = Enum.TextTruncate.None
 			costLabel.TextColor3 = GW2.TextPrimary
 			costLabel.Text = entry.costText
 			costLabel.ZIndex = 16
@@ -3642,7 +3761,7 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 		end
 		ui.NextWaveLabel.Text = "▶ Vague suivante\n(+10 % de pièces d'or)"
 		if isCompact then
-			ui.nextWaveTextConstraint.MinTextSize = 10
+			ui.nextWaveTextConstraint.MinTextSize = 11
 			ui.nextWaveTextConstraint.MaxTextSize = 13
 		else
 			ui.nextWaveTextConstraint.MinTextSize = 11
@@ -4128,6 +4247,16 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 		table.insert(responsiveScales, sc)
 	end
 
+	-- Échelle additionnelle sur très grands écrans (PC 27" QHD >= 1300 px) pour MiniCompass & RightHudStack
+	local desktopLargeScales: { UIScale } = {}
+	for _, largePart in ipairs({ ui.MiniCompass, ui.RightHudStack }) do
+		local sc = Instance.new("UIScale")
+		sc.Name = "DesktopLargeScale"
+		sc.Scale = 1
+		sc.Parent = largePart
+		table.insert(desktopLargeScales, sc)
+	end
+
 	-- Sur Mobile ET PC, applique la charte flottante Candidat A / Pet Sim 99 unifiée sur TopBar, WaveBadge, MiniCompass, MenuButton et colonne gauche
 	local function applyTopBarChrome(isCompactMode: boolean)
 		local topGrad = ui.TopBar:FindFirstChild("__CandidatATopGrad") :: UIGradient?
@@ -4278,11 +4407,23 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 		if vpX <= 0 then
 			vpX = 1920
 		end
+		local isUltraCompact = vpY < 390
 		local isCompact = vpY < 450
-		local scale = if isCompact then 0.68 elseif vpY < 640 then 0.86 elseif vpY >= 900 then 1.12 else 1
+		local isLargeDesktop = vpY >= 1300
+		local scale = if isUltraCompact
+			then 0.72
+			elseif isCompact then 0.84
+			elseif vpY < 640 then 0.90
+			elseif isLargeDesktop then 1.24
+			elseif vpY >= 900 then 1.12
+			else 1
 		currentHudScale = scale
 		for _, sc in ipairs(responsiveScales) do
 			sc.Scale = scale
+		end
+		local desktopLargeScale = if isLargeDesktop then 1.16 else 1
+		for _, sc in ipairs(desktopLargeScales) do
+			sc.Scale = desktopLargeScale
 		end
 
 		local topInset = 0
@@ -4307,7 +4448,7 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 		local organIcon = ui.OrganPartsBadge:FindFirstChild("BadgeIcon", true)
 
 		if isCompact then
-			-- CROQUIS VICTORIA — MOBILE `800×360`
+			-- CROQUIS VICTORIA — MOBILE (`800×360` ultra-compact & `956×440` iPhone 17 Pro Max)
 			ui.topBarLeafLeft.Visible = false
 			ui.topBarLeafRight.Visible = false
 			ui.hotbarLeafLeft.Visible = false
@@ -4359,11 +4500,11 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			ui.HpOutline.Thickness = 2.4
 			ui.HpOutline.Transparency = 0
 
-			-- 2) MILIEU-GAUCHE : Labo / Shop / Bonus en ligne horizontale (loin du joystick mobile)
+			-- 2) HAUT-GAUCHE : Labo / Shop / Bonus dégagés hors de DynamicThumbstickFrame
 			ui.leftNavLayout.FillDirection = Enum.FillDirection.Horizontal
 			ui.leftNavLayout.Padding = UDim.new(0, 6)
-			ui.LeftNavColumn.AnchorPoint = Vector2.new(0, 0.5)
-			ui.LeftNavColumn.Position = UDim2.new(0, 8, 0.42, 0)
+			ui.LeftNavColumn.AnchorPoint = Vector2.new(0, 0)
+			ui.LeftNavColumn.Position = UDim2.fromOffset(8, if isUltraCompact then 48 else 60)
 			ui.LeftActionColumn.Visible = false
 			ui.MovePlantButton.Parent = ui.LeftActionColumn
 			ui.MovePlantButton.Size = UDim2.fromOffset(56, 44)
@@ -4383,10 +4524,10 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			ui.MiniCompassTopRow.Size = UDim2.new(1, 0, 0, 15)
 			ui.MiniCompassLabel.Size = UDim2.new(1, -60, 1, 0)
 			ui.MiniCompassLabel.TextSize = 12
-			ui.miniCompassLblTextConstraint.MinTextSize = 10
+			ui.miniCompassLblTextConstraint.MinTextSize = 11
 			ui.miniCompassLblTextConstraint.MaxTextSize = 12
 			ui.MiniCompassRewardBadge.Size = UDim2.fromOffset(0, 16)
-			ui.MiniCompassRewardLabel.TextSize = 11
+			ui.MiniCompassRewardLabel.TextSize = 12
 			ScreenGui:SetAttribute("MiniCompassBottomY", 34)
 
 			-- 3) BAS-DROITE : 1 seul bouton d'action exclusif juste au-dessus du bouton Saut mobile
@@ -4397,7 +4538,7 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			ui.StartWaveLabel.Size = UDim2.fromScale(1, 1)
 			ui.StartWaveLabel.TextScaled = true
 			ui.StartWaveLabel.TextSize = 14
-			ui.StartWaveTextConstraint.MinTextSize = 11
+			ui.StartWaveTextConstraint.MinTextSize = 12
 			ui.StartWaveTextConstraint.MaxTextSize = 15
 			ui.startWaveContent.AutomaticSize = Enum.AutomaticSize.None
 			ui.startWaveContent.Size = UDim2.fromScale(1, 1)
@@ -4406,7 +4547,7 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			ui.startWaveIcon.Visible = false
 			syncRightActionExclusive(ctx.GetState())
 		else
-			-- CROQUIS VICTORIA — PC `1920×1080` (même organisation épurée partout)
+			-- CROQUIS VICTORIA — PC `1920×1080` / `2560×1440` (même organisation épurée partout)
 			ui.topBarLeafLeft.Visible = false
 			ui.topBarLeafRight.Visible = false
 			ui.hotbarLeafLeft.Visible = false
@@ -4416,7 +4557,7 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			ui.TopBar.AnchorPoint = Vector2.new(0.5, 0)
 			ui.TopBar.AutomaticSize = Enum.AutomaticSize.X
 			ui.TopBar.Size = UDim2.fromOffset(0, 38)
-			ui.TopBar.Position = UDim2.new(0.5, 0, 0, 10)
+			ui.TopBar.Position = UDim2.new(0.5, 0, 0, if isLargeDesktop then 14 else 10)
 			ui.topBarPadding.PaddingTop = UDim.new(0, 4)
 			ui.topBarPadding.PaddingBottom = UDim.new(0, 4)
 			ui.topBarPadding.PaddingLeft = UDim.new(0, 16)
@@ -4470,7 +4611,7 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			-- OBJECTIF flottant transparent en haut à droite (style Pet Simulator 99), centre libre pour Boss
 			ui.WaveBadge.Visible = false
 			ui.MiniCompass.AnchorPoint = Vector2.new(1, 0)
-			ui.MiniCompass.Position = UDim2.new(1, -18, 0, 12)
+			ui.MiniCompass.Position = UDim2.new(1, -18, 0, if isLargeDesktop then 16 else 12)
 			ui.MiniCompass.Size = UDim2.fromOffset(310, 36)
 			ui.miniCompassConstraint.MinSize = Vector2.new(240, 32)
 			ui.miniCompassConstraint.MaxSize = Vector2.new(350, 38)
@@ -4486,7 +4627,7 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			ui.miniCompassLblTextConstraint.MaxTextSize = 14
 			ui.MiniCompassRewardBadge.Size = UDim2.fromOffset(0, 18)
 			ui.MiniCompassRewardLabel.TextSize = 13
-			ScreenGui:SetAttribute("MiniCompassBottomY", 54)
+			ScreenGui:SetAttribute("MiniCompassBottomY", math.round(54 * desktopLargeScale))
 
 			-- 3) BAS-DROITE : 1 seul bouton d'action exclusif aligné en bas à droite
 			ui.RightHudStack.Visible = true
@@ -4525,7 +4666,8 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			refreshMiniCompassText(stNow)
 			refreshSeedInfoCard(stNow)
 		end
-		local rowHeight = if isCompact then 32 else 38
+		-- Garantit >= 44 px effectifs sur tactile (Galaxy A06 0.72×62=44.6, iPhone 17 PM 0.84×54=45.4, iPad 1.0×44=44)
+		local rowHeight = if isUltraCompact then 62 elseif isCompact then 54 else 44
 		local rowGap = if isCompact then 4 else 6
 		ui.drawerLayout.Padding = UDim.new(0, rowGap)
 		for _, rowBtn in ipairs(ui.drawerRowButtons) do

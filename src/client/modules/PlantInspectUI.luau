@@ -206,24 +206,34 @@ function PlantInspectUI.Init(ctx: PlantInspectContext): PlantInspectHandle
 		local cam = Workspace.CurrentCamera
 		local vpY = if cam and cam.ViewportSize.Y > 0 then cam.ViewportSize.Y else ScreenGui.AbsoluteSize.Y
 		local guiH = ScreenGui.AbsoluteSize.Y
-		if (vpY > 0 and vpY < 450) or (guiH > 0 and guiH <= 320) then
-			-- Sur `800×360` (`705×280`) : ~161×139 px à gauche (`X = 68..229`, `Y = 65..204`),
-			-- zéro collision avec WavePreviewCard, StealHudBanner, Hotbar, LeftNav ni Jump
-			cardResponsiveScale.Scale = 0.52
+		if (vpY > 0 and vpY < 390) or (guiH > 0 and guiH <= 290) then
+			cardResponsiveScale.Scale = 0.66
 			cardSizeConstraint.MinSize = Vector2.new(260, 240)
-			PlantInspectCard.Size = UDim2.fromOffset(310, 268)
+			PlantInspectCard.Size = UDim2.fromOffset(310, 276)
 			PlantInspectCard.AnchorPoint = Vector2.new(0, 0.5)
-			PlantInspectCard.Position = UDim2.new(0, 68, 0.48, 0)
+			PlantInspectCard.Position = UDim2.new(0, 68, 0.52, 0)
+		elseif vpY > 0 and vpY < 450 then
+			cardResponsiveScale.Scale = 0.84
+			cardSizeConstraint.MinSize = Vector2.new(280, 260)
+			PlantInspectCard.Size = UDim2.fromOffset(320, 290)
+			PlantInspectCard.AnchorPoint = Vector2.new(0, 0.5)
+			PlantInspectCard.Position = UDim2.new(0, 68, 0.54, 0)
 		elseif vpY > 0 and vpY < 640 then
-			cardResponsiveScale.Scale = 0.86
+			cardResponsiveScale.Scale = 0.90
 			cardSizeConstraint.MinSize = Vector2.new(280, 270)
-			PlantInspectCard.Size = UDim2.fromOffset(338, 326)
+			PlantInspectCard.Size = UDim2.fromOffset(338, 328)
 			PlantInspectCard.AnchorPoint = Vector2.new(1, 1)
 			PlantInspectCard.Position = UDim2.new(1, -12, 1, -96)
+		elseif vpY >= 1300 then
+			cardResponsiveScale.Scale = 1.16
+			cardSizeConstraint.MinSize = Vector2.new(280, 270)
+			PlantInspectCard.Size = UDim2.fromOffset(338, 328)
+			PlantInspectCard.AnchorPoint = Vector2.new(1, 1)
+			PlantInspectCard.Position = UDim2.new(1, -18, 1, -112)
 		else
 			cardResponsiveScale.Scale = 1
 			cardSizeConstraint.MinSize = Vector2.new(280, 270)
-			PlantInspectCard.Size = UDim2.fromOffset(338, 326)
+			PlantInspectCard.Size = UDim2.fromOffset(338, 328)
 			PlantInspectCard.AnchorPoint = Vector2.new(1, 1)
 			PlantInspectCard.Position = UDim2.new(1, -14, 1, -104)
 		end
@@ -245,7 +255,7 @@ function PlantInspectUI.Init(ctx: PlantInspectContext): PlantInspectHandle
 	local InspectHeader = Instance.new("Frame")
 	InspectHeader.Name = "InspectHeader"
 	InspectHeader.Position = UDim2.fromOffset(6, 6)
-	InspectHeader.Size = UDim2.new(1, -12, 0, 42)
+	InspectHeader.Size = UDim2.new(1, -12, 0, 48)
 	InspectHeader.ZIndex = 19
 	InspectHeader.Parent = PlantInspectCard
 	PetSimMenuTheme.ApplyHeaderRibbon(InspectHeader, nil, "Sky", {
@@ -257,8 +267,8 @@ function PlantInspectUI.Init(ctx: PlantInspectContext): PlantInspectHandle
 	local InspectTitleLabel = Instance.new("TextLabel")
 	InspectTitleLabel.Name = "InspectTitleLabel"
 	InspectTitleLabel.BackgroundTransparency = 1
-	InspectTitleLabel.Position = UDim2.fromOffset(10, 3)
-	InspectTitleLabel.Size = UDim2.new(1, -46, 0, 19)
+	InspectTitleLabel.Position = UDim2.fromOffset(10, 4)
+	InspectTitleLabel.Size = UDim2.new(1, -56, 0, 20)
 	InspectTitleLabel.Font = Enum.Font.GothamBlack
 	InspectTitleLabel.TextSize = 13
 	InspectTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -272,10 +282,10 @@ function PlantInspectUI.Init(ctx: PlantInspectContext): PlantInspectHandle
 	local InspectBadgeLabel = Instance.new("TextLabel")
 	InspectBadgeLabel.Name = "InspectBadgeLabel"
 	InspectBadgeLabel.BackgroundTransparency = 1
-	InspectBadgeLabel.Position = UDim2.fromOffset(10, 22)
-	InspectBadgeLabel.Size = UDim2.new(1, -46, 0, 15)
+	InspectBadgeLabel.Position = UDim2.fromOffset(10, 25)
+	InspectBadgeLabel.Size = UDim2.new(1, -56, 0, 17)
 	InspectBadgeLabel.Font = Enum.Font.GothamBold
-	InspectBadgeLabel.TextSize = 10
+	InspectBadgeLabel.TextSize = 12
 	InspectBadgeLabel.TextXAlignment = Enum.TextXAlignment.Left
 	InspectBadgeLabel.TextTruncate = Enum.TextTruncate.AtEnd
 	InspectBadgeLabel.TextColor3 = Color3.fromRGB(255, 248, 198)
@@ -287,8 +297,8 @@ function PlantInspectUI.Init(ctx: PlantInspectContext): PlantInspectHandle
 	local InspectCloseBtn = Instance.new("TextButton")
 	InspectCloseBtn.Name = "InspectCloseBtn"
 	InspectCloseBtn.AnchorPoint = Vector2.new(1, 0.5)
-	InspectCloseBtn.Position = UDim2.new(1, -7, 0.5, 0)
-	InspectCloseBtn.Size = UDim2.fromOffset(28, 28)
+	InspectCloseBtn.Position = UDim2.new(1, -5, 0.5, 0)
+	InspectCloseBtn.Size = UDim2.fromOffset(40, 40)
 	InspectCloseBtn.ZIndex = 23
 	InspectCloseBtn.Parent = InspectHeader
 	PetSimMenuTheme.ApplyCloseButton(InspectCloseBtn, true)
@@ -298,8 +308,8 @@ function PlantInspectUI.Init(ctx: PlantInspectContext): PlantInspectHandle
 	-- ========================================================================
 	local InspectStatsBox = Instance.new("Frame")
 	InspectStatsBox.Name = "InspectStatsBox"
-	InspectStatsBox.Position = UDim2.fromOffset(10, 52)
-	InspectStatsBox.Size = UDim2.new(1, -20, 0, 94)
+	InspectStatsBox.Position = UDim2.fromOffset(10, 58)
+	InspectStatsBox.Size = UDim2.new(1, -20, 0, 90)
 	InspectStatsBox.ZIndex = 19
 	InspectStatsBox.Parent = PlantInspectCard
 	PetSimMenuTheme.ApplyInsetTray(InspectStatsBox, { cornerRadius = 11, strokeThickness = 1.8 })
@@ -391,8 +401,8 @@ function PlantInspectUI.Init(ctx: PlantInspectContext): PlantInspectHandle
 	local InspectUpgradesBox = Instance.new("Frame")
 	InspectUpgradesBox.Name = "InspectUpgradesBox"
 	InspectUpgradesBox.BackgroundTransparency = 1
-	InspectUpgradesBox.Position = UDim2.fromOffset(10, 152)
-	InspectUpgradesBox.Size = UDim2.new(1, -20, 1, -160)
+	InspectUpgradesBox.Position = UDim2.fromOffset(10, 154)
+	InspectUpgradesBox.Size = UDim2.new(1, -20, 1, -162)
 	InspectUpgradesBox.ZIndex = 19
 	InspectUpgradesBox.Parent = PlantInspectCard
 
@@ -458,7 +468,7 @@ function PlantInspectUI.Init(ctx: PlantInspectContext): PlantInspectHandle
 			if rowRef then
 				if rowRef.isMaxed then
 					PetSimMenuTheme.ApplyChunkyButton(rowRef.upgradeBtn, "Green", {
-						text = "MAX ✓",
+						text = "MAX",
 						cornerRadius = 8,
 						strokeThickness = 1.8,
 						enableBounce = false,

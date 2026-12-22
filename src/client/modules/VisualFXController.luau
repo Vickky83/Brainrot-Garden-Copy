@@ -13,6 +13,16 @@ local Trove = (require :: any)(SharedFolder:WaitForChild("Trove"))
 local VFXConfig = (require :: any)(SharedFolder:WaitForChild("VFXConfig"))
 local JuiceConfig = (require :: any)(SharedFolder:WaitForChild("JuiceConfig"))
 local AudioManager = (require :: any)(script.Parent:WaitForChild("AudioManager"))
+local PetSimMenuTheme: any = nil
+do
+	local mod = script.Parent:FindFirstChild("PetSimMenuTheme")
+	if mod and mod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, mod)
+		if ok then
+			PetSimMenuTheme = loaded
+		end
+	end
+end
 
 export type VisualFXContext = {
 	LocalPlayer: Player,
@@ -765,13 +775,37 @@ function VisualFXController.Init(ctx: VisualFXContext)
 
 		layoutBannersAndToasts()
 
+		local reducedToast = PetSimMenuTheme
+			and type(PetSimMenuTheme.IsReducedMotion) == "function"
+			and PetSimMenuTheme.IsReducedMotion()
+		if not reducedToast then
+			local toastScale = Instance.new("UIScale")
+			toastScale.Name = "ToastAnimScale"
+			toastScale.Scale = 0.94
+			toastScale.Parent = toast
+			toast.BackgroundTransparency = 1
+			label.TextTransparency = 1
+			stroke.Transparency = 1
+			local enterInfo = TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+			TweenService:Create(toastScale, enterInfo, { Scale = 1 }):Play()
+			TweenService:Create(toast, enterInfo, { BackgroundTransparency = 0.12 }):Play()
+			TweenService:Create(label, enterInfo, { TextTransparency = 0 }):Play()
+			TweenService:Create(stroke, enterInfo, { Transparency = 0 }):Play()
+		end
+
 		task.delay(duration or 2.8, function()
 			if not toast.Parent then
 				return
 			end
-			local fade = TweenService:Create(toast, TweenInfo.new(0.35), { BackgroundTransparency = 1 })
-			local textFade = TweenService:Create(label, TweenInfo.new(0.35), { TextTransparency = 1 })
-			TweenService:Create(stroke, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+			if reducedToast then
+				toast:Destroy()
+				layoutBannersAndToasts()
+				return
+			end
+			local exitInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			local fade = TweenService:Create(toast, exitInfo, { BackgroundTransparency = 1 })
+			local textFade = TweenService:Create(label, exitInfo, { TextTransparency = 1 })
+			TweenService:Create(stroke, exitInfo, { Transparency = 1 }):Play()
 			fade:Play()
 			textFade:Play()
 			fade.Completed:Connect(function()
@@ -871,20 +905,43 @@ function VisualFXController.Init(ctx: VisualFXContext)
 		activeBannerRawHeight = rawHeight
 		local targetTopY = layoutBannersAndToasts()
 
-		banner.Position = UDim2.new(0.5, 0, 0, math.max(54, targetTopY - 18))
-		TweenService:Create(banner, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Position = UDim2.new(0.5, 0, 0, targetTopY),
-		}):Play()
+		local reducedBanner = PetSimMenuTheme
+			and type(PetSimMenuTheme.IsReducedMotion) == "function"
+			and PetSimMenuTheme.IsReducedMotion()
+		if reducedBanner then
+			banner.Position = UDim2.new(0.5, 0, 0, targetTopY)
+		else
+			-- Entrée bannière 0.24s Quart Out, sortie plus courte 0.18s Quad Out
+			banner.Position = UDim2.new(0.5, 0, 0, math.max(48, targetTopY - 12))
+			TweenService:Create(banner, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+				Position = UDim2.new(0.5, 0, 0, targetTopY),
+			}):Play()
+		end
 
 		task.delay(3.0, function()
 			if not banner.Parent then
 				return
 			end
-			local tw = TweenService:Create(banner, TweenInfo.new(0.4), { BackgroundTransparency = 1 })
-			TweenService:Create(title, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
-			TweenService:Create(bannerStroke, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+			if reducedBanner then
+				banner:Destroy()
+				if activeBannerToken == myToken then
+					activeBanner = nil
+					activeBannerScale = nil
+					activeBannerRawHeight = 0
+					activeBannerTitle = ""
+					activeBannerSub = nil
+					activeBannerColor = nil
+					ScreenGui:SetAttribute("WaveBannerBottomY", 0)
+					layoutBannersAndToasts()
+				end
+				return
+			end
+			local exitInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			local tw = TweenService:Create(banner, exitInfo, { BackgroundTransparency = 1 })
+			TweenService:Create(title, exitInfo, { TextTransparency = 1 }):Play()
+			TweenService:Create(bannerStroke, exitInfo, { Transparency = 1 }):Play()
 			if subLabel then
-				TweenService:Create(subLabel, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+				TweenService:Create(subLabel, exitInfo, { TextTransparency = 1 }):Play()
 			end
 			tw:Play()
 			tw.Completed:Connect(function()

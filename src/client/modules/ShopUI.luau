@@ -1002,7 +1002,7 @@ function ShopUI.Init(ctx: ShopUIContext)
 		{ id = "Rar_Rare", label = "Rare", kind = "Rarity", value = "Rare" },
 		{ id = "Rar_Epique", label = "Épique", kind = "Rarity", value = "Epique" },
 		{ id = "Rar_Legendaire", label = "Légendaire", kind = "Rarity", value = "Legendaire" },
-		{ id = "Rar_Brainrot", label = "Brainrot ★", kind = "Rarity", value = "Brainrot" },
+		{ id = "Rar_Brainrot", label = "Brainrot", kind = "Rarity", value = "Brainrot" },
 		{ id = "Cat_BrainrotCore", label = "Brainrot Core", kind = "Theme", value = "BrainrotCore" },
 		{ id = "Cat_FrutigerAero", label = "Frutiger Aero", kind = "Theme", value = "FrutigerAero" },
 		{ id = "Cat_Cyberpunk", label = "Cyberpunk", kind = "Theme", value = "Cyberpunk" },
@@ -1183,36 +1183,43 @@ function ShopUI.Init(ctx: ShopUIContext)
 		local cam = Workspace.CurrentCamera
 		local vpY = if cam and cam.ViewportSize.Y > 0 then cam.ViewportSize.Y else ScreenGui.AbsoluteSize.Y
 		local guiH = ScreenGui.AbsoluteSize.Y
+		local isUltraCompact = (vpY > 0 and vpY < 390) or (guiH > 0 and guiH <= 290)
 		local isCompactViewport = (vpY > 0 and vpY < 450) or (guiH > 0 and guiH <= 320)
+		local isLargeDesktop = vpY >= 1300
+		local closeSz = if isUltraCompact then 36 elseif isCompactViewport then 44 else 40
 
 		if isCompactViewport then
 			ShopPanel.Position = UDim2.fromScale(0.5, 0.5)
 			ShopPanel.Size = UDim2.fromScale(0.95, 0.96)
 			ShopSizeConstraint.MinSize = Vector2.new(300, 268)
+			ShopSizeConstraint.MaxSize = Vector2.new(900, 600)
 
 			ShopHeaderRibbon.AnchorPoint = Vector2.new(0.5, 0)
 			ShopHeaderRibbon.Position = UDim2.new(0.5, 0, 0, 4)
-			ShopHeaderRibbon.Size = UDim2.new(0.38, 0, 0, 30)
-			RibbonConstraint.MinSize = Vector2.new(142, 28)
+			ShopHeaderRibbon.Size = UDim2.new(0.38, 0, 0, if isUltraCompact then 32 else 36)
+			RibbonConstraint.MinSize = Vector2.new(142, if isUltraCompact then 30 else 34)
 			ShopHeaderIcon.Size = UDim2.fromOffset(20, 20)
 			ShopTitle.Size = UDim2.fromOffset(102, 24)
 			RibbonLayout.Padding = UDim.new(0, 6)
 
-			ShopCloseBtn.Size = UDim2.fromOffset(28, 28)
-			ShopCloseBtn.Position = UDim2.new(1, -12, 0, 10)
+			ShopCloseBtn.Size = UDim2.fromOffset(closeSz, closeSz)
+			ShopCloseBtn.Position = UDim2.new(1, -10, 0, 4)
 
-			SubHeaderBar.Position = UDim2.fromOffset(12, 42)
-			SubHeaderBar.Size = UDim2.new(1, -24, 0, 30)
-			HeaderResourcesRow.Size = UDim2.fromOffset(0, 28)
-			ShopTabBar.Size = UDim2.fromOffset(0, 28)
+			local subY = if isUltraCompact then 44 else 52
+			local subH = if isUltraCompact then 32 else 36
+			SubHeaderBar.Position = UDim2.fromOffset(12, subY)
+			SubHeaderBar.Size = UDim2.new(1, -24, 0, subH)
+			HeaderResourcesRow.Size = UDim2.fromOffset(0, subH)
+			ShopTabBar.Size = UDim2.fromOffset(0, subH)
 
-			CashPill.frame.Size = UDim2.fromOffset(0, 28)
-			PartsPill.frame.Size = UDim2.fromOffset(0, 28)
-			CashPill.valueLabel.TextSize = 11
-			PartsPill.valueLabel.TextSize = 11
+			CashPill.frame.Size = UDim2.fromOffset(0, subH)
+			PartsPill.frame.Size = UDim2.fromOffset(0, subH)
+			CashPill.valueLabel.TextSize = 12
+			PartsPill.valueLabel.TextSize = 12
 
-			ContentTub.Position = UDim2.fromOffset(12, 76)
-			ContentTub.Size = UDim2.new(1, -24, 1, -86)
+			local tubY = subY + subH + 4
+			ContentTub.Position = UDim2.fromOffset(12, tubY)
+			ContentTub.Size = UDim2.new(1, -24, 1, -(tubY + 10))
 			tubPadding.PaddingTop = UDim.new(0, 8)
 			tubPadding.PaddingBottom = UDim.new(0, 8)
 			tubPadding.PaddingLeft = UDim.new(0, 10)
@@ -1221,8 +1228,8 @@ function ShopUI.Init(ctx: ShopUIContext)
 			RotatingHeader.Size = UDim2.new(1, 0, 0, 26)
 			TimerPill.frame.Size = UDim2.fromOffset(0, 24)
 			ShopFertRow.Size = UDim2.fromOffset(0, 24)
-			ShopRestockTimerLabel.TextSize = 11
-			ShopFertilizerLabel.TextSize = 11
+			ShopRestockTimerLabel.TextSize = 12
+			ShopFertilizerLabel.TextSize = 12
 			RotatingEmptyLabel.Position = UDim2.fromOffset(0, 30)
 			RotatingEmptyLabel.Size = UDim2.new(1, 0, 1, -30)
 			RotatingShopScroll.Position = UDim2.fromOffset(0, 30)
@@ -1231,6 +1238,7 @@ function ShopUI.Init(ctx: ShopUIContext)
 			ShopPanel.Position = UDim2.fromScale(0.5, 0.52)
 			ShopPanel.Size = UDim2.fromScale(0.84, 0.80)
 			ShopSizeConstraint.MinSize = Vector2.new(320, 300)
+			ShopSizeConstraint.MaxSize = if isLargeDesktop then Vector2.new(1100, 740) else Vector2.new(900, 600)
 
 			ShopHeaderRibbon.AnchorPoint = Vector2.new(0.5, 0.5)
 			ShopHeaderRibbon.Position = UDim2.new(0.5, 0, 0, -6)
@@ -1240,21 +1248,21 @@ function ShopUI.Init(ctx: ShopUIContext)
 			ShopTitle.Size = UDim2.fromOffset(146, 34)
 			RibbonLayout.Padding = UDim.new(0, 8)
 
-			ShopCloseBtn.Size = UDim2.fromOffset(38, 38)
+			ShopCloseBtn.Size = UDim2.fromOffset(closeSz, closeSz)
 			ShopCloseBtn.Position = UDim2.new(1, -14, 0, 12)
 
-			SubHeaderBar.Position = UDim2.fromOffset(20, 52)
+			SubHeaderBar.Position = UDim2.fromOffset(20, 56)
 			SubHeaderBar.Size = UDim2.new(1, -40, 0, 40)
 			HeaderResourcesRow.Size = UDim2.fromOffset(0, 36)
 			ShopTabBar.Size = UDim2.fromOffset(0, 36)
 
 			CashPill.frame.Size = UDim2.fromOffset(0, 34)
 			PartsPill.frame.Size = UDim2.fromOffset(0, 34)
-			CashPill.valueLabel.TextSize = 13
-			PartsPill.valueLabel.TextSize = 13
+			CashPill.valueLabel.TextSize = 14
+			PartsPill.valueLabel.TextSize = 14
 
-			ContentTub.Position = UDim2.fromOffset(20, 98)
-			ContentTub.Size = UDim2.new(1, -40, 1, -114)
+			ContentTub.Position = UDim2.fromOffset(20, 102)
+			ContentTub.Size = UDim2.new(1, -40, 1, -118)
 			tubPadding.PaddingTop = UDim.new(0, 10)
 			tubPadding.PaddingBottom = UDim.new(0, 10)
 			tubPadding.PaddingLeft = UDim.new(0, 12)
@@ -1290,19 +1298,19 @@ function ShopUI.Init(ctx: ShopUIContext)
 		end
 
 		local barWidth = SubHeaderBar.AbsoluteSize.X
-		local tabHeight = if isCompactViewport then 28 else 36
+		local tabHeight = if isUltraCompact then 32 elseif isCompactViewport then 36 else 38
 		if barWidth > 0 and barWidth < 460 then
 			TabShopRotatingHandle.button.Size = UDim2.fromOffset(106, tabHeight)
 			TabShopPermanentHandle.button.Size = UDim2.fromOffset(90, tabHeight)
-			setMaxTextSizeConstraint(TabShopRotatingHandle.label, 10, 11)
-			setMaxTextSizeConstraint(TabShopPermanentHandle.label, 10, 11)
+			setMaxTextSizeConstraint(TabShopRotatingHandle.label, 11, 12)
+			setMaxTextSizeConstraint(TabShopPermanentHandle.label, 11, 12)
 			ShopTabLayout.Padding = UDim.new(0, 5)
 			HeaderResLayout.Padding = UDim.new(0, 5)
 		elseif barWidth > 0 and barWidth < 600 then
 			TabShopRotatingHandle.button.Size = UDim2.fromOffset(128, tabHeight)
 			TabShopPermanentHandle.button.Size = UDim2.fromOffset(112, tabHeight)
-			setMaxTextSizeConstraint(TabShopRotatingHandle.label, 10, 12)
-			setMaxTextSizeConstraint(TabShopPermanentHandle.label, 10, 12)
+			setMaxTextSizeConstraint(TabShopRotatingHandle.label, 11, 13)
+			setMaxTextSizeConstraint(TabShopPermanentHandle.label, 11, 13)
 			ShopTabLayout.Padding = UDim.new(0, 6)
 			HeaderResLayout.Padding = UDim.new(0, 6)
 		else

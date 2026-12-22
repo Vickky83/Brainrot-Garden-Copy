@@ -294,7 +294,7 @@ function JuiceSwitcherUI.Init(ctx: JuiceSwitcherContext): JuiceSwitcherHandle
 
 	local modeDefs: { { mode: "A" | "B" | "L5", labelDesktop: string, labelCompact: string } } = {
 		{ mode = "A", labelDesktop = "A", labelCompact = "A" },
-		{ mode = "B", labelDesktop = "B ★", labelCompact = "B★" },
+		{ mode = "B", labelDesktop = "B (N4)", labelCompact = "B4" },
 		{ mode = "L5", labelDesktop = "N5", labelCompact = "N5" },
 	}
 
@@ -410,7 +410,7 @@ function JuiceSwitcherUI.Init(ctx: JuiceSwitcherContext): JuiceSwitcherHandle
 			applyModeButtonStyle(ref.button, ref.label, ref.stroke, ref.mode, ref.mode == currentMode, isTinyLaboBar)
 		end
 
-		local pillTag = if currentMode == "B" then "B★" elseif currentMode == "L5" then "N5" else "A"
+		local pillTag = if currentMode == "B" then "B4" elseif currentMode == "L5" then "N5" else "A"
 		cycleLbl.Text = "🧪 " .. pillTag
 		applyModeButtonStyle(CyclePillBtn, cycleLbl, cycleStroke, currentMode, true, false)
 

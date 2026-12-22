@@ -17,6 +17,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local SharedFolder = ReplicatedStorage:WaitForChild("Shared")
 local UIThemeAssets: any = (require :: any)(SharedFolder:WaitForChild("UIThemeAssets"))
@@ -518,6 +519,75 @@ local LEGACY_SKIN_ARTIFACTS = {
 local _troveByInstance: { [Instance]: any } = {}
 local _bounceEnabledByButton: { [GuiButton]: boolean } = {}
 local _activeBounceTweens: { [GuiButton]: Tween } = {}
+local _reducedMotion = false
+
+-- Détecte un vrai pointeur souris capable de survol (protégé par pcall pour Lune / tests headless)
+local function hasHoverPointer(): boolean
+	local mouseOk, mouseEnabled = pcall(function()
+		return UserInputService.MouseEnabled
+	end)
+	if not (mouseOk and mouseEnabled) then
+		return false
+	end
+	local prefOk, prefInput = pcall(function()
+		return (UserInputService :: any).PreferredInput
+	end)
+	if prefOk and prefInput == (Enum :: any).PreferredInput.Touch then
+		return false
+	end
+	return true
+end
+
+--- Active ou désactive le mode « Effets réduits » pour toutes les micro-animations UI.
+function PetSimMenuTheme.SetReducedMotion(enabled: boolean): ()
+	_reducedMotion = enabled == true
+end
+
+--- Retourne true si les animations UI doivent rester instantanées / réduites.
+function PetSimMenuTheme.IsReducedMotion(): boolean
+	return _reducedMotion
+end
+
+--- Expose la détection d'un pointeur compatible hover (souris non-tactile).
+function PetSimMenuTheme.HasHoverPointer(): boolean
+	return hasHoverPointer()
+end
+
+--- Secoue horizontalement un élément UI pour signaler une erreur (désactivé si Effets réduits).
+function PetSimMenuTheme.PlayErrorShake(target: GuiObject): ()
+	if _reducedMotion then
+		return
+	end
+	local basePos = target.Position
+	local offsets = { -6, 6, -4, 4, 0 }
+	task.spawn(function()
+		for _, dx in ipairs(offsets) do
+			if not target.Parent then
+				return
+			end
+			local goal = UDim2.new(basePos.X.Scale, basePos.X.Offset + dx, basePos.Y.Scale, basePos.Y.Offset)
+			local ok, tw = pcall(function()
+				return TweenService:Create(
+					target,
+					TweenInfo.new(0.045, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ Position = goal }
+				)
+			end)
+			if ok and tw then
+				pcall(function()
+					tw:Play()
+				end)
+				task.wait(0.048)
+			else
+				target.Position = goal
+				task.wait(0.048)
+			end
+		end
+		if target.Parent then
+			target.Position = basePos
+		end
+	end)
+end
 
 -- Crée ou récupère un Trove rattaché à l'événement `Destroying` de l'instance
 local function getInstanceTrove(target: Instance): any
@@ -673,7 +743,13 @@ local function buildChunkyGradientSequence(
 end
 
 -- Lance un tween doux sur le `UIScale` d'un bouton avec protection `pcall` (CLI Lune / Studio)
-local function tweenButtonScale(btn: GuiButton, scaleObj: UIScale, targetScale: number, duration: number): ()
+local function tweenButtonScale(
+	btn: GuiButton,
+	scaleObj: UIScale,
+	targetScale: number,
+	duration: number,
+	easingStyle: Enum.EasingStyle?
+): ()
 	local prev = _activeBounceTweens[btn]
 	if prev then
 		_activeBounceTweens[btn] = nil
@@ -681,10 +757,15 @@ local function tweenButtonScale(btn: GuiButton, scaleObj: UIScale, targetScale: 
 			prev:Cancel()
 		end)
 	end
+	if _reducedMotion or duration <= 0 then
+		scaleObj.Scale = targetScale
+		return
+	end
+	local style = easingStyle or Enum.EasingStyle.Quad
 	local ok, tween = pcall(function()
 		return TweenService:Create(
 			scaleObj,
-			TweenInfo.new(duration, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			TweenInfo.new(duration, style, Enum.EasingDirection.Out),
 			{ Scale = targetScale }
 		)
 	end)
@@ -840,21 +921,23 @@ local function wireButtonBounce(btn: GuiButton, enabled: boolean): ()
 
 	local trove = getInstanceTrove(btn)
 	connectIfSignal(trove, btn.MouseEnter, function()
-		if _bounceEnabledByButton[btn] then
-			tweenButtonScale(btn, uiScale, 1.03, 0.10)
+		if hasHoverPointer() and _bounceEnabledByButton[btn] and btn.Active then
+			tweenButtonScale(btn, uiScale, 1.03, 0.12, Enum.EasingStyle.Quad)
 		end
 	end)
 	connectIfSignal(trove, btn.MouseLeave, function()
-		tweenButtonScale(btn, uiScale, 1.0, 0.12)
+		tweenButtonScale(btn, uiScale, 1.0, 0.14, Enum.EasingStyle.Quad)
 	end)
 	connectIfSignal(trove, btn.MouseButton1Down, function()
-		if _bounceEnabledByButton[btn] then
-			tweenButtonScale(btn, uiScale, 0.94, 0.07)
+		if _bounceEnabledByButton[btn] and btn.Active then
+			-- Enfoncement net 0.96 sans overshoot (roblox-ui-motion)
+			tweenButtonScale(btn, uiScale, 0.96, 0.10, Enum.EasingStyle.Quad)
 		end
 	end)
 	connectIfSignal(trove, btn.MouseButton1Up, function()
+		-- Toujours revenir à 1.0 (évite un bouton bloqué à 1.02 sur tactile)
 		if _bounceEnabledByButton[btn] then
-			tweenButtonScale(btn, uiScale, 1.02, 0.10)
+			tweenButtonScale(btn, uiScale, 1.0, 0.16, Enum.EasingStyle.Quad)
 		else
 			uiScale.Scale = 1
 		end
@@ -1202,7 +1285,8 @@ function PetSimMenuTheme.ApplyPanelFrame(frame: GuiObject, opts: PanelApplyOptio
 	cleanLegacySkinArtifacts(frame)
 
 	local isCompact = if opts and opts.isCompact ~= nil then opts.isCompact else false
-	local cornerRadius = if opts and opts.cornerRadius then opts.cornerRadius elseif isCompact then 14 else 18
+	-- Rayons concentriques : panneau externe 18/22 >= bac interne 14 + marge
+	local cornerRadius = if opts and opts.cornerRadius then opts.cornerRadius elseif isCompact then 18 else 22
 	local strokeThickness = if opts and opts.strokeThickness then opts.strokeThickness elseif isCompact then 2.5 else 3.5
 	local topColor = if opts and opts.topColor then opts.topColor else PetSimMenuTheme.Colors.WindowTop
 	local bottomColor = if opts and opts.bottomColor then opts.bottomColor else PetSimMenuTheme.Colors.WindowBottom
@@ -1382,7 +1466,8 @@ end
 function PetSimMenuTheme.ApplyCardStyle(frame: GuiObject, opts: CardStyleOptions?): ()
 	cleanLegacySkinArtifacts(frame)
 
-	local cornerRadius = if opts and opts.cornerRadius then opts.cornerRadius else 12
+	-- Rayon interne concentrique (10px dans un bac 14px)
+	local cornerRadius = if opts and opts.cornerRadius then opts.cornerRadius else 10
 	local isSelected = opts ~= nil and opts.isSelected == true
 	local isMythic = opts ~= nil and (opts.isMythic == true or opts.rarity == "Mythique")
 	local rarityKey = if opts and type(opts.rarity) == "string" then opts.rarity else nil
@@ -1681,7 +1766,7 @@ function PetSimMenuTheme.CreateChunkyButton(opts: ChunkyButtonOptions): ChunkyBu
 
 	if opts.minTextSize or opts.maxTextSize then
 		label.TextScaled = true
-		PetSimMenuTheme.AddTextConstraint(label, opts.minTextSize or 10, opts.maxTextSize or 18)
+		PetSimMenuTheme.AddTextConstraint(label, opts.minTextSize or 12, opts.maxTextSize or 18)
 	end
 
 	local stroke = PetSimMenuTheme.AddTextStroke(label, PetSimMenuTheme.Colors.InkBorder, 1.8, 0.08)
@@ -1869,7 +1954,7 @@ function PetSimMenuTheme.GetViewportStyleOptions(): PreviewStyleOptions
 			borderColor = PetSimMenuTheme.Colors.InkBorder,
 			selectedBorderColor = Color3.fromRGB(214, 134, 8),
 			strokeEnabled = false,
-			textSize = 10,
+			textSize = 12,
 		},
 	}
 end

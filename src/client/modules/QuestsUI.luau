@@ -289,40 +289,48 @@ function QuestsUI.Init(ctx: QuestsUIContext)
 		local cam = Workspace.CurrentCamera
 		local vpY = if cam and cam.ViewportSize.Y > 0 then cam.ViewportSize.Y else ScreenGui.AbsoluteSize.Y
 		local guiH = ScreenGui.AbsoluteSize.Y
+		local isUltraCompact = (vpY > 0 and vpY < 390) or (guiH > 0 and guiH <= 290)
 		local isCompactViewport = (vpY > 0 and vpY < 450) or (guiH > 0 and guiH <= 320)
+		local isLargeDesktop = vpY >= 1300
+		local closeSz = if isUltraCompact then 36 elseif isCompactViewport then 44 else 40
 
 		if isCompactViewport then
 			QuestsPanel.Position = UDim2.fromScale(0.5, 0.5)
 			QuestsPanel.Size = UDim2.fromScale(0.95, 0.94)
 			QuestsSizeConstraint.MinSize = Vector2.new(300, 248)
+			QuestsSizeConstraint.MaxSize = Vector2.new(900, 600)
 			QuestsHeader.AnchorPoint = Vector2.new(0.5, 0)
-			QuestsHeader.Position = UDim2.new(0.5, 0, 0, 2)
-			QuestsHeader.Size = UDim2.new(0.46, 0, 0, 28)
-			HeaderSizeConstraint.MinSize = Vector2.new(150, 26)
-			TitleConstraint.MinTextSize = 11
-			TitleConstraint.MaxTextSize = 15
-			QuestsCloseBtn.Size = UDim2.fromOffset(26, 26)
-			QuestsCloseBtn.Position = UDim2.new(1, -12, 0, 6)
-			QuestsSubHeaderBar.Position = UDim2.fromOffset(12, 32)
-			QuestsSubHeaderBar.Size = UDim2.new(1, -24, 0, 28)
-			QuestsScrollTray.Position = UDim2.fromOffset(12, 64)
-			QuestsScrollTray.Size = UDim2.new(1, -24, 1, -72)
+			QuestsHeader.Position = UDim2.new(0.5, 0, 0, 4)
+			QuestsHeader.Size = UDim2.new(0.46, 0, 0, if isUltraCompact then 30 else 34)
+			HeaderSizeConstraint.MinSize = Vector2.new(150, 28)
+			TitleConstraint.MinTextSize = 12
+			TitleConstraint.MaxTextSize = 16
+			QuestsCloseBtn.Size = UDim2.fromOffset(closeSz, closeSz)
+			QuestsCloseBtn.Position = UDim2.new(1, -10, 0, 4)
+			local subY = if isUltraCompact then 44 else 52
+			local subH = if isUltraCompact then 30 else 34
+			QuestsSubHeaderBar.Position = UDim2.fromOffset(12, subY)
+			QuestsSubHeaderBar.Size = UDim2.new(1, -24, 0, subH)
+			local trayY = subY + subH + 4
+			QuestsScrollTray.Position = UDim2.fromOffset(12, trayY)
+			QuestsScrollTray.Size = UDim2.new(1, -24, 1, -(trayY + 8))
 		else
 			QuestsPanel.Position = UDim2.fromScale(0.5, 0.5)
 			QuestsPanel.Size = UDim2.fromScale(0.84, 0.80)
 			QuestsSizeConstraint.MinSize = Vector2.new(320, 300)
+			QuestsSizeConstraint.MaxSize = if isLargeDesktop then Vector2.new(1080, 720) else Vector2.new(900, 600)
 			QuestsHeader.AnchorPoint = Vector2.new(0.5, 0)
 			QuestsHeader.Position = UDim2.new(0.5, 0, 0, -6)
 			QuestsHeader.Size = UDim2.new(0.50, 0, 0, 48)
 			HeaderSizeConstraint.MinSize = Vector2.new(200, 44)
 			TitleConstraint.MinTextSize = 14
 			TitleConstraint.MaxTextSize = 22
-			QuestsCloseBtn.Size = UDim2.fromOffset(38, 38)
+			QuestsCloseBtn.Size = UDim2.fromOffset(closeSz, closeSz)
 			QuestsCloseBtn.Position = UDim2.new(1, -14, 0, 12)
-			QuestsSubHeaderBar.Position = UDim2.fromOffset(20, 50)
+			QuestsSubHeaderBar.Position = UDim2.fromOffset(20, 56)
 			QuestsSubHeaderBar.Size = UDim2.new(1, -40, 0, 36)
-			QuestsScrollTray.Position = UDim2.fromOffset(20, 94)
-			QuestsScrollTray.Size = UDim2.new(1, -40, 1, -110)
+			QuestsScrollTray.Position = UDim2.fromOffset(20, 100)
+			QuestsScrollTray.Size = UDim2.new(1, -40, 1, -116)
 		end
 	end
 	updateQuestsResponsiveLayout()
@@ -778,7 +786,7 @@ function QuestsUI.Init(ctx: QuestsUIContext)
 				handle.claimBtn.Active = false
 				PetSimMenuTheme.ApplyChunkyButton(handle.claimBtn, "Muted", {
 					label = handle.claimLbl,
-					text = "Réclamé ✓",
+					text = "Réclamé",
 					cornerRadius = 12,
 					strokeThickness = 2.2,
 					enableBounce = false,

@@ -2177,32 +2177,41 @@ function CodexUI.Init(ctx: ClientContext): CodexController
 		local cam = Workspace.CurrentCamera
 		local vpY = if cam and cam.ViewportSize.Y > 0 then cam.ViewportSize.Y else ctx.ScreenGui.AbsoluteSize.Y
 		local guiH = ctx.ScreenGui.AbsoluteSize.Y
+		local isUltraCompact = (vpY > 0 and vpY < 390) or (guiH > 0 and guiH <= 290)
 		isSmallViewport = (vpY > 0 and vpY < 450) or (guiH > 0 and guiH <= 320)
+		local isLargeDesktop = vpY >= 1300
+		local closeSz = if isUltraCompact then 36 elseif isSmallViewport then 44 else 40
 
 		if isSmallViewport then
 			CodexPanel.Size = UDim2.fromScale(0.95, 0.96)
 			CodexSizeConstraint.MinSize = Vector2.new(300, 256)
-			CodexHeader.Position = UDim2.new(0.5, 0, 0, 2)
-			CodexHeader.Size = UDim2.new(0.40, 0, 0, 26)
-			CodexCloseBtn.Size = UDim2.fromOffset(24, 24)
-			CodexCloseBtn.Position = UDim2.new(1, -12, 0, 4)
+			CodexSizeConstraint.MaxSize = Vector2.new(920, 610)
+			CodexHeader.Position = UDim2.new(0.5, 0, 0, 4)
+			CodexHeader.Size = UDim2.new(0.40, 0, 0, if isUltraCompact then 30 else 34)
+			CodexCloseBtn.Size = UDim2.fromOffset(closeSz, closeSz)
+			CodexCloseBtn.Position = UDim2.new(1, -10, 0, 4)
 
-			CodexProgressBar.Position = UDim2.fromOffset(12, 30)
-			CodexProgressBar.Size = UDim2.new(1, -24, 0, 34)
+			local progY = if isUltraCompact then 44 else 52
+			local progH = if isUltraCompact then 36 else 38
+			CodexProgressBar.Position = UDim2.fromOffset(12, progY)
+			CodexProgressBar.Size = UDim2.new(1, -24, 0, progH)
 			progressPad.PaddingTop = UDim.new(0, 4)
 			progressPad.PaddingBottom = UDim.new(0, 4)
 			progressPad.PaddingLeft = UDim.new(0, 10)
 			progressPad.PaddingRight = UDim.new(0, 10)
-			ProgressLabel.Size = UDim2.new(1, 0, 0, 14)
-			ProgressLabel.TextSize = 10
-			ProgressTrack.Position = UDim2.fromOffset(0, 17)
+			ProgressLabel.Size = UDim2.new(1, 0, 0, 16)
+			ProgressLabel.TextSize = 12
+			ProgressTrack.Position = UDim2.fromOffset(0, 19)
 			ProgressTrack.Size = UDim2.new(1, 0, 0, 7)
 			MilestonesLabel.Visible = false
 
-			CodexTabsBar.Position = UDim2.fromOffset(12, 67)
-			CodexTabsBar.Size = UDim2.new(1, -24, 0, 24)
-			CodexScrollTray.Position = UDim2.fromOffset(12, 94)
-			CodexScrollTray.Size = UDim2.new(1, -24, 1, -104)
+			local tabsY = progY + progH + 4
+			local tabsH = if isUltraCompact then 28 else 32
+			CodexTabsBar.Position = UDim2.fromOffset(12, tabsY)
+			CodexTabsBar.Size = UDim2.new(1, -24, 0, tabsH)
+			local trayY = tabsY + tabsH + 4
+			CodexScrollTray.Position = UDim2.fromOffset(12, trayY)
+			CodexScrollTray.Size = UDim2.new(1, -24, 1, -(trayY + 10))
 
 			DetailHeaderBar.Size = UDim2.new(1, 0, 0, 26)
 			BackToPlantsBtn.Size = UDim2.fromOffset(72, 22)
@@ -2217,12 +2226,13 @@ function CodexUI.Init(ctx: ClientContext): CodexController
 		else
 			CodexPanel.Size = UDim2.fromScale(0.84, 0.80)
 			CodexSizeConstraint.MinSize = Vector2.new(320, 300)
+			CodexSizeConstraint.MaxSize = if isLargeDesktop then Vector2.new(1100, 740) else Vector2.new(920, 610)
 			CodexHeader.Position = UDim2.new(0.5, 0, 0, -6)
 			CodexHeader.Size = UDim2.new(0.42, 0, 0, 48)
-			CodexCloseBtn.Size = UDim2.fromOffset(38, 38)
+			CodexCloseBtn.Size = UDim2.fromOffset(closeSz, closeSz)
 			CodexCloseBtn.Position = UDim2.new(1, -14, 0, 12)
 
-			CodexProgressBar.Position = UDim2.fromOffset(20, 50)
+			CodexProgressBar.Position = UDim2.fromOffset(20, 56)
 			CodexProgressBar.Size = UDim2.new(1, -40, 0, 68)
 			progressPad.PaddingTop = UDim.new(0, 7)
 			progressPad.PaddingBottom = UDim.new(0, 9)
@@ -2234,10 +2244,10 @@ function CodexUI.Init(ctx: ClientContext): CodexController
 			ProgressTrack.Size = UDim2.new(1, 0, 0, 10)
 			MilestonesLabel.Visible = true
 
-			CodexTabsBar.Position = UDim2.fromOffset(20, 124)
+			CodexTabsBar.Position = UDim2.fromOffset(20, 130)
 			CodexTabsBar.Size = UDim2.new(1, -40, 0, 36)
-			CodexScrollTray.Position = UDim2.fromOffset(20, 166)
-			CodexScrollTray.Size = UDim2.new(1, -40, 1, -182)
+			CodexScrollTray.Position = UDim2.fromOffset(20, 172)
+			CodexScrollTray.Size = UDim2.new(1, -40, 1, -188)
 
 			DetailHeaderBar.Size = UDim2.new(1, 0, 0, 32)
 			BackToPlantsBtn.Size = UDim2.fromOffset(88, 28)

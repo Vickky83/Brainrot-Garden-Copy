@@ -174,7 +174,7 @@ function MachineUIDonorPopover.Create(deps: {
 	DonorCloseBtn.Name = "DonorCloseBtn"
 	DonorCloseBtn.AnchorPoint = Vector2.new(1, 0)
 	DonorCloseBtn.Position = UDim2.new(1, -12, 0, 12)
-	DonorCloseBtn.Size = UDim2.fromOffset(34, 34)
+	DonorCloseBtn.Size = UDim2.fromOffset(40, 40)
 	DonorCloseBtn.BackgroundColor3 = Color3.fromRGB(255, 88, 94)
 	DonorCloseBtn.Font = Enum.Font.GothamBlack
 	DonorCloseBtn.TextSize = 16
@@ -234,7 +234,7 @@ function MachineUIDonorPopover.Create(deps: {
 	DonorPreviewFooterLabel.Text = "Sélectionne un donneur pour afficher le delta Avant → Après"
 	DonorPreviewFooterLabel.ZIndex = 37
 	DonorPreviewFooterLabel.Parent = DonorPreviewFooterContent
-	addTextSizeConstraint(DonorPreviewFooterLabel, 8, 12)
+	addTextSizeConstraint(DonorPreviewFooterLabel, 11, 13)
 
 	local popoverAnimToken = 0
 	local function closeDonorPopover()
@@ -262,6 +262,12 @@ function MachineUIDonorPopover.Create(deps: {
 		if wasOpen then
 			return
 		end
+		local reduced = type(PetSimMenuTheme.IsReducedMotion) == "function" and PetSimMenuTheme.IsReducedMotion()
+		if reduced then
+			DonorPopoverBackdrop.BackgroundTransparency = 0.45
+			PopoverAnimScale.Scale = 1
+			return
+		end
 		DonorPopoverBackdrop.BackgroundTransparency = 1
 		local bgTw = TweenService:Create(
 			DonorPopoverBackdrop,
@@ -278,7 +284,28 @@ function MachineUIDonorPopover.Create(deps: {
 			end
 		end)
 		bgTw:Play()
-		stApi.playScaleBounce(PopoverAnimScale, 0.88, 0.18)
+		-- Entrée popover sobre 0.95 -> 1.0 en 0.18s Quart Out (roblox-ui-motion)
+		local prevScaleTw = activeTweens[PopoverAnimScale]
+		if prevScaleTw then
+			prevScaleTw:Cancel()
+			activeTweens[PopoverAnimScale] = nil
+		end
+		PopoverAnimScale.Scale = 0.95
+		local scaleTw = TweenService:Create(
+			PopoverAnimScale,
+			TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		)
+		activeTweens[PopoverAnimScale] = scaleTw
+		scaleTw.Completed:Connect(function()
+			if activeTweens[PopoverAnimScale] == scaleTw then
+				activeTweens[PopoverAnimScale] = nil
+			end
+			if popoverAnimToken == token then
+				PopoverAnimScale.Scale = 1
+			end
+		end)
+		scaleTw:Play()
 	end
 
 	panelTrove:Connect(DonorPopoverBackdrop.MouseButton1Click, function()

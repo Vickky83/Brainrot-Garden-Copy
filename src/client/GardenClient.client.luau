@@ -40,6 +40,7 @@ local JuiceConfig: any = (require :: any)(SharedFolder:WaitForChild("JuiceConfig
 local ClientModules = script.Parent:WaitForChild("Modules")
 local UIHelpers: any = (require :: any)(ClientModules:WaitForChild("UIHelpers"))
 local UISkinHelper: any = (require :: any)(ClientModules:WaitForChild("UISkinHelper"))
+local PetSimMenuTheme: any = (require :: any)(ClientModules:WaitForChild("PetSimMenuTheme"))
 local HudLayoutController: any = (require :: any)(ClientModules:WaitForChild("HudLayoutController"))
 local VisualFXController: any = (require :: any)(ClientModules:WaitForChild("VisualFXController"))
 local VFXManager: any = (require :: any)(ClientModules:WaitForChild("VFXManager"))
@@ -876,10 +877,19 @@ local function applyPanelVisibility(panel: GuiObject, shouldOpen: boolean)
 		return
 	end
 
-	animScale.Scale = 0.88
+	local reduced = PetSimMenuTheme
+		and type(PetSimMenuTheme.IsReducedMotion) == "function"
+		and PetSimMenuTheme.IsReducedMotion()
+	if reduced then
+		animScale.Scale = 1
+		return
+	end
+
+	-- Entrée modale sobre 0.96 -> 1.0 en 0.22s Quart Out (roblox-ui-motion)
+	animScale.Scale = 0.96
 	local tw = TweenService:Create(
 		animScale,
-		TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
 		{ Scale = 1 }
 	)
 	activePanelTweens[panel] = tw

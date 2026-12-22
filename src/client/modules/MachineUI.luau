@@ -438,7 +438,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 	FavoriteSeedBtn.Font = Enum.Font.GothamBlack
 	FavoriteSeedBtn.TextScaled = true
 	FavoriteSeedBtn.TextColor3 = THEME.TextDark
-	FavoriteSeedBtn.Text = "☆"
+	FavoriteSeedBtn.Text = "Fav"
 	FavoriteSeedBtn.ZIndex = 26
 	FavoriteSeedBtn.Parent = CustomSeedActionsBar
 	addTextSizeConstraint(FavoriteSeedBtn, 10, 14)
@@ -1059,7 +1059,10 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		local cam = Workspace.CurrentCamera
 		local vpY = if cam and cam.ViewportSize.Y > 0 then cam.ViewportSize.Y else ctx.ScreenGui.AbsoluteSize.Y
 		local guiH = ctx.ScreenGui.AbsoluteSize.Y
+		local isUltraCompact = (vpY > 0 and vpY < 390) or (guiH > 0 and guiH <= 290)
 		local isSmallViewport = (vpY > 0 and vpY < 450) or (guiH > 0 and guiH <= 320)
+		local isLargeDesktop = vpY >= 1300
+		local closeSz = if isUltraCompact then 36 elseif isSmallViewport then 44 else 40
 
 		if lastResponsiveCompact ~= isSmallViewport then
 			lastResponsiveCompact = isSmallViewport
@@ -1075,30 +1078,34 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		if isSmallViewport then
 			MachinePanel.Size = UDim2.fromScale(0.95, 0.96)
 			MachineSizeConstraint.MinSize = Vector2.new(300, 268)
+			MachineSizeConstraint.MaxSize = Vector2.new(940, 610)
 			HeaderRibbon.AnchorPoint = Vector2.new(0.5, 0)
-			HeaderRibbon.Position = UDim2.new(0.5, 0, 0, 2)
-			HeaderRibbon.Size = UDim2.new(0.42, 0, 0, 26)
-			HeaderRibbonConstraint.MinSize = Vector2.new(136, 24)
-			CloseButton.Size = UDim2.fromOffset(26, 26)
+			HeaderRibbon.Position = UDim2.new(0.5, 0, 0, 4)
+			HeaderRibbon.Size = UDim2.new(0.42, 0, 0, if isUltraCompact then 28 else 32)
+			HeaderRibbonConstraint.MinSize = Vector2.new(136, if isUltraCompact then 26 else 30)
+			CloseButton.Size = UDim2.fromOffset(closeSz, closeSz)
 			CloseButton.Position = UDim2.new(1, -10, 0, 4)
-			SubHeaderBar.Position = UDim2.fromOffset(12, 32)
-			SubHeaderBar.Size = UDim2.new(1, -24, 0, 24)
-			ResourcesRow.Size = UDim2.new(0.36, -4, 0, 24)
-			CashPill.Size = UDim2.fromOffset(0, 24)
-			CashPillConstraint.MinSize = Vector2.new(58, 22)
+			local subY = if isUltraCompact then 42 else 50
+			local subH = if isUltraCompact then 26 else 30
+			SubHeaderBar.Position = UDim2.fromOffset(12, subY)
+			SubHeaderBar.Size = UDim2.new(1, -24, 0, subH)
+			ResourcesRow.Size = UDim2.new(0.36, -4, 0, subH)
+			CashPill.Size = UDim2.fromOffset(0, subH)
+			CashPillConstraint.MinSize = Vector2.new(58, subH - 2)
 			cashPillHandle.icon.Size = UDim2.fromOffset(15, 15)
-			CashValueLabel.TextSize = 11
+			CashValueLabel.TextSize = 12
 			cashPillHandle.pad.PaddingLeft = UDim.new(0, 6)
 			cashPillHandle.pad.PaddingRight = UDim.new(0, 8)
-			PartsPill.Size = UDim2.fromOffset(0, 24)
-			PartsPillConstraint.MinSize = Vector2.new(44, 22)
+			PartsPill.Size = UDim2.fromOffset(0, subH)
+			PartsPillConstraint.MinSize = Vector2.new(44, subH - 2)
 			partsPillHandle.icon.Size = UDim2.fromOffset(15, 15)
-			PartsValueLabel.TextSize = 11
+			PartsValueLabel.TextSize = 12
 			partsPillHandle.pad.PaddingLeft = UDim.new(0, 6)
 			partsPillHandle.pad.PaddingRight = UDim.new(0, 8)
-			TabBar.Size = UDim2.new(0.63, 0, 0, 24)
-			BodyContainer.Position = UDim2.fromOffset(12, 58)
-			BodyContainer.Size = UDim2.new(1, -24, 1, -70)
+			TabBar.Size = UDim2.new(0.63, 0, 0, subH)
+			local bodyY = subY + subH + 4
+			BodyContainer.Position = UDim2.fromOffset(12, bodyY)
+			BodyContainer.Size = UDim2.new(1, -24, 1, -(bodyY + 10))
 
 			RightStagePadding.PaddingTop = UDim.new(0, 4)
 			RightStagePadding.PaddingBottom = UDim.new(0, 4)
@@ -1119,24 +1126,24 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 			SpinToggleBtn.Size = UDim2.fromOffset(40, 20)
 			SpinToggleBtn.Position = UDim2.new(1, 0, 0, 3)
 
-			StageFooter.Size = UDim2.new(1, 0, 0, 46)
+			StageFooter.Size = UDim2.new(1, 0, 0, 52)
 			GraftPreviewBar.Size = UDim2.new(1, 0, 0, 17)
-			GraftActionRow.Size = UDim2.new(1, 0, 0, 26)
-			DnaVoucherBadge.Size = UDim2.fromOffset(78, 22)
-			GraftBtnConstraint.MinSize = Vector2.new(120, 22)
+			GraftActionRow.Size = UDim2.new(1, 0, 0, 32)
+			DnaVoucherBadge.Size = UDim2.fromOffset(78, 26)
+			GraftBtnConstraint.MinSize = Vector2.new(120, 32)
 			if DnaVoucherBadge.Visible then
 				GraftConfirmBtn.AnchorPoint = Vector2.new(1, 0.5)
 				GraftConfirmBtn.Position = UDim2.fromScale(1, 0.5)
-				GraftConfirmBtn.Size = UDim2.new(1, -84, 0, 24)
+				GraftConfirmBtn.Size = UDim2.new(1, -84, 0, 32)
 			else
 				GraftConfirmBtn.AnchorPoint = Vector2.new(0.5, 0.5)
 				GraftConfirmBtn.Position = UDim2.fromScale(0.5, 0.5)
-				GraftConfirmBtn.Size = UDim2.new(0.80, 0, 0, 24)
+				GraftConfirmBtn.Size = UDim2.new(0.80, 0, 0, 32)
 			end
 
-			-- Libère ~121 px verticaux pour les 3 lignes de slots (`3 × 37 = 111 px`, >= 3 px d'écart)
+			-- Libère la zone centrale pour les 3 lignes de slots sans collision
 			StageMiddle.Position = UDim2.fromOffset(0, 28)
-			StageMiddle.Size = UDim2.new(1, 0, 1, -76)
+			StageMiddle.Size = UDim2.new(1, 0, 1, -82)
 
 			LeftSlotsCol.Size = UDim2.fromScale(0.25, 1)
 			RightSlotsCol.Size = UDim2.fromScale(0.25, 1)
@@ -1158,8 +1165,8 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 				ref.slotPadding.PaddingBottom = UDim.new(0, 2)
 				ref.slotPadding.PaddingLeft = UDim.new(0, 2)
 				ref.slotPadding.PaddingRight = UDim.new(0, 2)
-				ref.slotLabelConstraint.MinTextSize = 7
-				ref.slotLabelConstraint.MaxTextSize = 10
+				ref.slotLabelConstraint.MinTextSize = 10
+				ref.slotLabelConstraint.MaxTextSize = 11
 			end
 
 			if GenesPadding and MachinePreviewCardRef and GenesAndBankScrollRef then
@@ -1207,13 +1214,14 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		else
 			MachinePanel.Size = UDim2.fromScale(0.84, 0.80)
 			MachineSizeConstraint.MinSize = Vector2.new(320, 300)
+			MachineSizeConstraint.MaxSize = if isLargeDesktop then Vector2.new(1140, 760) else Vector2.new(940, 610)
 			HeaderRibbon.AnchorPoint = Vector2.new(0.5, 0)
 			HeaderRibbon.Size = UDim2.new(0.42, 0, 0, 44)
 			HeaderRibbon.Position = UDim2.new(0.5, 0, 0, -6)
 			HeaderRibbonConstraint.MinSize = Vector2.new(150, 36)
-			CloseButton.Size = UDim2.fromOffset(36, 36)
+			CloseButton.Size = UDim2.fromOffset(closeSz, closeSz)
 			CloseButton.Position = UDim2.new(1, -14, 0, 10)
-			SubHeaderBar.Position = UDim2.fromOffset(20, 46)
+			SubHeaderBar.Position = UDim2.fromOffset(20, 56)
 			SubHeaderBar.Size = UDim2.new(1, -40, 0, 40)
 			ResourcesRow.Size = UDim2.new(0.35, -6, 0, 34)
 			CashPill.Size = UDim2.fromOffset(0, 34)
@@ -1229,8 +1237,8 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 			partsPillHandle.pad.PaddingLeft = UDim.new(0, 8)
 			partsPillHandle.pad.PaddingRight = UDim.new(0, 10)
 			TabBar.Size = UDim2.new(0.64, 0, 0, 34)
-			BodyContainer.Position = UDim2.fromOffset(20, 94)
-			BodyContainer.Size = UDim2.new(1, -40, 1, -110)
+			BodyContainer.Position = UDim2.fromOffset(20, 102)
+			BodyContainer.Size = UDim2.new(1, -40, 1, -118)
 
 			RightStagePadding.PaddingTop = UDim.new(0, 8)
 			RightStagePadding.PaddingBottom = UDim.new(0, 8)
@@ -1245,6 +1253,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 			LeftSlotsCol.Size = UDim2.fromScale(0.22, 1)
 			RightSlotsCol.Size = UDim2.fromScale(0.22, 1)
 			CenterStage.Size = UDim2.fromScale(0.56, 1)
+			GraftBtnConstraint.MinSize = Vector2.new(150, 38)
 
 			if DonorPopoverPanel and DonorPopoverConstraint then
 				DonorPopoverPanel.Size = UDim2.fromScale(0.76, 0.80)
@@ -1262,8 +1271,8 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 				ref.slotPadding.PaddingBottom = UDim.new(0, 5)
 				ref.slotPadding.PaddingLeft = UDim.new(0, 5)
 				ref.slotPadding.PaddingRight = UDim.new(0, 5)
-				ref.slotLabelConstraint.MinTextSize = 8
-				ref.slotLabelConstraint.MaxTextSize = 11
+				ref.slotLabelConstraint.MinTextSize = 10
+				ref.slotLabelConstraint.MaxTextSize = 12
 			end
 
 			if GenesPadding and MachinePreviewCardRef and GenesAndBankScrollRef then
@@ -1713,7 +1722,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		updateSeedScrollBounds()
 
 		local isFav = custom.isFavorite == true
-		FavoriteSeedBtn.Text = if isFav then "⭐" else "☆"
+		FavoriteSeedBtn.Text = if isFav then "FAV" else "Fav"
 		applyButtonVariant(FavoriteSeedBtn, if isFav then "Gold" else "InactiveTab", {
 			cornerRadius = 8,
 			strokeThickness = 2.0,
@@ -1810,19 +1819,19 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		local nextRarity = tostring(preview.nextRarity or beforeRarity)
 
 		if preview.isMaxed then
-			PreviewRarityLabel.Text = string.format("◆ %s • MAX", beforeRarity)
+			PreviewRarityLabel.Text = string.format("%s • MAX", beforeRarity)
 			PreviewConfirmBtn.Text = "✅ MAX"
 			applyButtonVariant(PreviewConfirmBtn, "Muted", confirmOpts)
 			PreviewConfirmBtn.Active = false
 		elseif preview.isRandomRoll then
-			PreviewRarityLabel.Text = string.format("◆ %s • Tirage", beforeRarity)
+			PreviewRarityLabel.Text = string.format("%s • Tirage", beforeRarity)
 			PreviewConfirmBtn.Text = string.format("Tirer (%s)", UIHelpers.formatCash(cost))
 			applyButtonVariant(PreviewConfirmBtn, if cash >= cost then "Green" else "Red", confirmOpts)
 			PreviewConfirmBtn.Active = true
 		else
 			PreviewRarityLabel.Text = if nextRarity ~= beforeRarity
-				then string.format("◆ %s → %s", beforeRarity, nextRarity)
-				else string.format("◆ Rareté : %s", beforeRarity)
+				then string.format("%s → %s", beforeRarity, nextRarity)
+				else string.format("Rareté : %s", beforeRarity)
 			PreviewConfirmBtn.Text = string.format("Confirmer (%s)", UIHelpers.formatCash(cost))
 			applyButtonVariant(PreviewConfirmBtn, if cash >= cost then "Green" else "Red", confirmOpts)
 			PreviewConfirmBtn.Active = true
@@ -2220,7 +2229,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 				ref.graftDot.BackgroundColor3 = THEME.GoldAccent
 				ref.graftDot.Visible = true
 			elseif isGrafted then
-				ref.slotLabel.Text = "★ " .. getShortSpeciesName(equippedSpecies)
+				ref.slotLabel.Text = "+ " .. getShortSpeciesName(equippedSpecies)
 				ref.slotLabel.TextColor3 = if isGolden then THEME.TextDark else THEME.GreenText
 				ref.graftDot.BackgroundColor3 = THEME.GreenAccent
 				ref.graftDot.Visible = true
