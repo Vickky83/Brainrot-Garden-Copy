@@ -41,6 +41,16 @@ Source code lives under `src/`:
 - `src/client/` — client interface, VFX, animation, and interaction systems
 - `src/shared/` — shared configuration and gameplay modules
 
+## AI Agent Skills (Codex, Claude Code, Cursor, Antigravity)
+
+Project instructions and adapted Roblox skills live in the repository so AI coding agents follow the same Luau, UI, motion, security, and Blender conventions automatically:
+
+- `AGENTS.md` — primary entrypoint for **OpenAI Codex** and multi-agent tools
+- `CLAUDE.md` — entrypoint for **Claude Code**
+- `GEMINI.md` — entrypoint for **Antigravity / Gemini**
+- `.cursor/rules/brainrot-garden-skills.mdc` — always-apply rule for **Cursor**
+- `.agents/skills/` — adapted Roblox skills (`roblox-luau`, `roblox-ui`, `roblox-ui-craft`, `roblox-ui-motion`, `roblox-ui-review`, `roblox-networking-security`, `roblox-combat-systems`, `roblox-brainrot-garden`, each with `SKILL.md` + `agents/openai.yaml`) and Blender 5.3 skills
+
 ## Contributing
 
 Issues and pull requests are welcome, especially for:

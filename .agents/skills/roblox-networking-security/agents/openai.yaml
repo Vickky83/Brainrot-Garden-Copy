@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox Networking & Security"
+  short_description: "Server-authoritative validation, rate limiting, DataStore safety, and 20-player visual network budget"
+  default_prompt: "Use $roblox-networking-security to review or implement server-authoritative remotes, rate limits, and <2 KB/s visual batching."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox Open-Source Systems"
+  short_description: "Guide to the 12 Roblox Luau libraries (spr, FastCast2, Zap, Charm, Vide, Iris, Jest) mapped to Brainrot Garden"
+  default_prompt: "Use $roblox-combat-systems to pick or integrate the right Roblox open-source library without duplicating existing Brainrot Garden modules."

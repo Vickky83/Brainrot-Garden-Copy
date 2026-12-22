@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox UI Craft"
+  short_description: "Anti-AI-slop Roblox UI craft, hierarchy, concentric corners, and PetSimMenuTheme polish"
+  default_prompt: "Use $roblox-ui-craft to design or polish this Brainrot Garden Roblox UI with clear hierarchy, concentric UICorner radii, and zero AI slop."

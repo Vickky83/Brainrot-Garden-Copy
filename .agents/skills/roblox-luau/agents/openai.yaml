@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox Luau Standards"
+  short_description: "Modern --!strict Luau 2026 coding standards, task.*, Trove cleanup, and modular architecture"
+  default_prompt: "Use $roblox-luau to write or refactor modular --!strict Luau code with Trove cleanup and Selene/StyLua compliance."

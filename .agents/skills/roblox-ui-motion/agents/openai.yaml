@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox UI Motion"
+  short_description: "Design-engineered Roblox UI micro-interactions, TweenService/spr physics, and touch-safe animations"
+  default_prompt: "Use $roblox-ui-motion to build or refine smooth, interruptible, touch-safe Luau UI animations with Trove cleanup."

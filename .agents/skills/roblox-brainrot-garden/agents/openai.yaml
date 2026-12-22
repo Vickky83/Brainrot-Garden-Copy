@@ -1,0 +1,4 @@
+interface:
+  display_name: "Brainrot Garden Playbook"
+  short_description: "Project-specific architecture for Jardin1212, 6-organ PlantAssembler v4, Motor6D animations, and QA checklist"
+  default_prompt: "Use $roblox-brainrot-garden to work on Brainrot Garden systems following the project's architecture, Motor6D rules, and Studio QA workflow."

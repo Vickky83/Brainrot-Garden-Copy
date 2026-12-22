@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox UI Foundations"
+  short_description: "Mobile-first Scale layout, 9-slice PNG RGBA skins, ViewportFrame previews, and Brainrot Garden UI guardrails"
+  default_prompt: "Use $roblox-ui to build or update responsive Brainrot Garden UI with Scale layout, PetSimMenuTheme, and mobile-safe constraints."

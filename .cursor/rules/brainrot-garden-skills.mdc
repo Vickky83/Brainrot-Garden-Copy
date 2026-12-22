@@ -1,0 +1,18 @@
+---
+description: Règles Brainrot Garden — Lire automatiquement AGENTS.md et les skills Roblox adaptés (.agents/skills/) avant toute modification Luau, UI, VFX ou Blender.
+alwaysApply: true
+---
+
+# Brainrot Garden — Chargement Automatique des Skills
+
+Avant toute modification dans ce dépôt :
+1. Lire `AGENTS.md`, `SESSION_HANDOFF.md` et `GEMINI.md`.
+2. Lire systématiquement les skills adaptés sous `.agents/skills/` selon le domaine touché :
+   - Luau & projet : `.agents/skills/roblox-luau/SKILL.md`, `.agents/skills/roblox-brainrot-garden/SKILL.md`
+   - Sécurité & réseau : `.agents/skills/roblox-networking-security/SKILL.md`
+   - UI / HUD / Menus : `.agents/skills/roblox-ui/SKILL.md`, `.agents/skills/roblox-ui-craft/SKILL.md`
+   - Animations & micro-interactions UI : `.agents/skills/roblox-ui-motion/SKILL.md`
+   - Revue / audit UI & mobile : `.agents/skills/roblox-ui-review/SKILL.md`
+   - Systèmes & librairies Roblox open-source : `.agents/skills/roblox-combat-systems/SKILL.md`
+   - 3D & Blender : `.agents/rules/regles-3d-artisan.md` + `.agents/skills/blender-*/SKILL.md`
+3. Répondre en français, commenter les nouveaux scripts Luau en français, respecter `--!strict`, `Trove`, la DA « HUD Flottant Transparent + Menus Pet Simulator 99 / TDAH-Pro », et vérifier avec `selene src/` et `stylua --check src/`.

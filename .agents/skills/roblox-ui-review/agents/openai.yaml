@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox UI & Motion Review"
+  short_description: "Audit Roblox UI and Luau animations for mobile safe zones, anti-slop craft, and motion polish"
+  default_prompt: "Use $roblox-ui-review to audit this Roblox UI change across mobile/desktop safe zones, anti-tofu rules, and motion timing."
