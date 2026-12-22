@@ -556,14 +556,88 @@ def audit_device_geometry(findings: list[Finding]) -> list[str]:
     return summary_lines
 
 
+def audit_packages_integration(findings: list[Finding]) -> str:
+    pkg_dir = ROOT / "src" / "shared" / "Packages"
+    expected_items = [
+        "spr.luau",
+        "CameraShaker",
+        "Charm",
+        "Vide",
+        "Iris",
+        "Signal.luau",
+        "Spring.luau",
+        "TableUtil.luau",
+        "Option.luau",
+        "Timer.luau",
+        "SimplePath.luau",
+        "FastCast2",
+    ]
+    present = 0
+    for item in expected_items:
+        target = pkg_dir / item
+        if target.exists():
+            present += 1
+        else:
+            findings.append(
+                Finding(
+                    "BLOCK",
+                    f"src/shared/Packages/{item}",
+                    "Package Roblox absent du dépôt",
+                    f"Installer {item} dans src/shared/Packages/",
+                    "Tous les addons Luau compatibles doivent être vendored et utilisables par Rojo.",
+                )
+            )
+
+    wiring_checks = [
+        ("PetSimMenuTheme.luau", MODULES_DIR / "PetSimMenuTheme.luau", ["spr", "Signal", "SpringTarget", "ReducedMotionChanged"]),
+        ("VFXCore.luau", MODULES_DIR / "VFXCore.luau", ["CameraShaker", "TriggerPresetShake", "_activeCameraShaker:Update"]),
+        ("ClientUIStore.luau", MODULES_DIR / "ClientUIStore.luau", ["Charm", "SyncFromGameState", "TriggerCombo"]),
+        ("VideComboHud.luau", MODULES_DIR / "VideComboHud.luau", ["Vide", "Vide.spring", "ClientUIStore"]),
+        ("DevInspectorUI.luau", MODULES_DIR / "DevInspectorUI.luau", ["Iris", "IsStudio", "DevToolsEnabled", "SliderNum"]),
+        ("HudLayoutController.luau", MODULES_DIR / "HudLayoutController.luau", ["SpringTarget", "AnimatePopoverOpen", "AnimateCounterPulse", "ClientUIStore"]),
+        ("GardenClient.client.luau", SRC_CLIENT / "GardenClient.client.luau", ["ClientUIStore", "VideComboHud", "DevInspectorUI", "AnimateModalOpen"]),
+        ("GameOverUI.luau", MODULES_DIR / "GameOverUI.luau", ["AnimateModalOpen", "SpringStop"]),
+        ("MachineUIDonorPopover.luau", MODULES_DIR / "MachineUIDonorPopover.luau", ["AnimatePopoverOpen", "SpringStop"]),
+        ("VisualFXController.luau", MODULES_DIR / "VisualFXController.luau", ["SpringTarget"]),
+    ]
+    for label, path, tokens in wiring_checks:
+        if not path.exists():
+            findings.append(
+                Finding(
+                    "BLOCK",
+                    label,
+                    "Module client manquant",
+                    f"Créer {path.relative_to(ROOT)}",
+                    "Requis pour le câblage actif des packages.",
+                )
+            )
+            continue
+        txt = read_text(path)
+        for tok in tokens:
+            if tok not in txt:
+                findings.append(
+                    Finding(
+                        "BLOCK",
+                        label,
+                        f"Jeton d'intégration absent : {tok}",
+                        f"Câbler `{tok}` dans {label}",
+                        "Vérifie que chaque package vendored est réellement actif dans le client.",
+                    )
+                )
+
+    return f"- Packages vendored : {present}/{len(expected_items)} présents dans src/shared/Packages/"
+
+
 def main() -> int:
     findings: list[Finding] = []
     summary = audit_device_geometry(findings)
+    pkg_summary = audit_packages_integration(findings)
     audit_static_rules(findings)
 
     print("=== SIMULATION GÉOMÉTRIE UI — BRAINROT GARDEN ===")
     for line in summary:
         print(line)
+    print(pkg_summary)
 
     blocks = [f for f in findings if f.severity == "BLOCK"]
     warns = [f for f in findings if f.severity == "WARN"]

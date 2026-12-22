@@ -24,6 +24,27 @@ local UIThemeAssets: any = (require :: any)(SharedFolder:WaitForChild("UIThemeAs
 local Trove: any = (require :: any)(SharedFolder:WaitForChild("Trove"))
 local UISkinHelper: any = (require :: any)(script.Parent:WaitForChild("UISkinHelper"))
 
+-- Chargement protégé des packages communautaires (spr & RbxUtil/Signal) pour compatibilité tests headless
+local PackagesFolder = SharedFolder:FindFirstChild("Packages")
+local spr: any = nil
+local Signal: any = nil
+if PackagesFolder then
+	local sprMod = PackagesFolder:FindFirstChild("spr")
+	if sprMod and sprMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, sprMod)
+		if ok then
+			spr = loaded
+		end
+	end
+	local sigMod = PackagesFolder:FindFirstChild("Signal")
+	if sigMod and sigMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, sigMod)
+		if ok then
+			Signal = loaded
+		end
+	end
+end
+
 export type RibbonStyleKey = "Cyan" | "OrangeGold" | "Gold" | "Emerald" | "Purple" | "Sky" | "SlateBlue" | "CoralRed"
 
 export type ButtonVariant = "Green" | "Gold" | "Cyan" | "Orange" | "Purple" | "Red" | "Slate" | "InactiveTab" | "Muted"
@@ -118,6 +139,7 @@ export type CardStyleOptions = {
 	cornerRadius: number?,
 	strokeThickness: number?,
 	showSparkles: boolean?,
+	enableHover: boolean?,
 }
 
 export type ChunkyButtonOptions = {
@@ -521,6 +543,89 @@ local _bounceEnabledByButton: { [GuiButton]: boolean } = {}
 local _activeBounceTweens: { [GuiButton]: Tween } = {}
 local _reducedMotion = false
 
+-- Configuration mutable des ressorts `spr` (réglable en direct via `DevInspectorUI` / Iris `F8`)
+PetSimMenuTheme.SpringConfig = {
+	PressDamping = 1.0,
+	PressFrequency = 7.5,
+	ReleaseDamping = 0.72,
+	ReleaseFrequency = 6.0,
+	HoverDamping = 0.78,
+	HoverFrequency = 6.0,
+	ModalDamping = 0.78,
+	ModalFrequency = 5.5,
+	PopoverDamping = 0.84,
+	PopoverFrequency = 6.2,
+	CardHoverDamping = 0.78,
+	CardHoverFrequency = 6.0,
+}
+
+-- Signal RbxUtil diffusant les changements de « Effets réduits » vers ClientUIStore et VideComboHud
+PetSimMenuTheme.ReducedMotionChanged = if Signal and type(Signal.new) == "function" then Signal.new() else nil
+
+--- Anime des propriétés via `spr` (ou applique instantanément si Effets réduits / hors Roblox).
+function PetSimMenuTheme.SpringTarget(
+	instance: Instance,
+	dampingRatio: number,
+	frequency: number,
+	props: { [string]: any }
+): ()
+	if _reducedMotion or not spr or type(spr.target) ~= "function" then
+		if spr and type(spr.stop) == "function" then
+			pcall(spr.stop, instance)
+		end
+		for k, v in pairs(props) do
+			pcall(function()
+				(instance :: any)[k] = v
+			end)
+		end
+		return
+	end
+	pcall(spr.target, instance, dampingRatio, frequency, props)
+end
+
+--- Arrête les ressorts `spr` actifs sur une instance (optionnellement sur une seule propriété).
+function PetSimMenuTheme.SpringStop(instance: Instance, prop: string?): ()
+	if spr and type(spr.stop) == "function" then
+		pcall(spr.stop, instance, prop)
+	end
+end
+
+--- Ouvre une modale principale par ressort `spr` (0.94 -> 1.0, instantané si Effets réduits).
+function PetSimMenuTheme.AnimateModalOpen(scaleObj: UIScale): ()
+	PetSimMenuTheme.SpringStop(scaleObj, "Scale")
+	if _reducedMotion then
+		scaleObj.Scale = 1
+		return
+	end
+	local cfg = PetSimMenuTheme.SpringConfig
+	scaleObj.Scale = 0.94
+	PetSimMenuTheme.SpringTarget(scaleObj, cfg.ModalDamping, cfg.ModalFrequency, { Scale = 1 })
+end
+
+--- Ouvre un tiroir / popover par ressort `spr` (0.95 -> 1.0, instantané si Effets réduits).
+function PetSimMenuTheme.AnimatePopoverOpen(scaleObj: UIScale): ()
+	PetSimMenuTheme.SpringStop(scaleObj, "Scale")
+	if _reducedMotion then
+		scaleObj.Scale = 1
+		return
+	end
+	local cfg = PetSimMenuTheme.SpringConfig
+	scaleObj.Scale = 0.95
+	PetSimMenuTheme.SpringTarget(scaleObj, cfg.PopoverDamping, cfg.PopoverFrequency, { Scale = 1 })
+end
+
+--- Pulse un compteur HUD via `spr` en respectant le plafond strict <= 1.26x (Charte Juice).
+function PetSimMenuTheme.AnimateCounterPulse(scaleObj: UIScale, peakScale: number?): ()
+	local clampedPeak = math.clamp(peakScale or 1.20, 1.04, 1.26)
+	PetSimMenuTheme.SpringStop(scaleObj, "Scale")
+	if _reducedMotion then
+		scaleObj.Scale = 1
+		return
+	end
+	scaleObj.Scale = math.min(math.max(scaleObj.Scale, clampedPeak), 1.26)
+	PetSimMenuTheme.SpringTarget(scaleObj, 0.68, 5.8, { Scale = 1 })
+end
+
 -- Détecte un vrai pointeur souris capable de survol (protégé par pcall pour Lune / tests headless)
 local function hasHoverPointer(): boolean
 	local mouseOk, mouseEnabled = pcall(function()
@@ -540,7 +645,16 @@ end
 
 --- Active ou désactive le mode « Effets réduits » pour toutes les micro-animations UI.
 function PetSimMenuTheme.SetReducedMotion(enabled: boolean): ()
-	_reducedMotion = enabled == true
+	local nextVal = enabled == true
+	if _reducedMotion == nextVal then
+		return
+	end
+	_reducedMotion = nextVal
+	if PetSimMenuTheme.ReducedMotionChanged then
+		pcall(function()
+			PetSimMenuTheme.ReducedMotionChanged:Fire(nextVal)
+		end)
+	end
 end
 
 --- Retourne true si les animations UI doivent rester instantanées / réduites.
@@ -742,13 +856,15 @@ local function buildChunkyGradientSequence(
 	})
 end
 
--- Lance un tween doux sur le `UIScale` d'un bouton avec protection `pcall` (CLI Lune / Studio)
+-- Lance un ressort `spr` sur le `UIScale` d'un bouton (fallback instantané si Effets réduits / hors Roblox)
 local function tweenButtonScale(
 	btn: GuiButton,
 	scaleObj: UIScale,
 	targetScale: number,
 	duration: number,
-	easingStyle: Enum.EasingStyle?
+	_easingStyle: Enum.EasingStyle?,
+	dampingOverride: number?,
+	freqOverride: number?
 ): ()
 	local prev = _activeBounceTweens[btn]
 	if prev then
@@ -758,14 +874,21 @@ local function tweenButtonScale(
 		end)
 	end
 	if _reducedMotion or duration <= 0 then
+		PetSimMenuTheme.SpringStop(scaleObj, "Scale")
 		scaleObj.Scale = targetScale
 		return
 	end
-	local style = easingStyle or Enum.EasingStyle.Quad
+	local cfg = PetSimMenuTheme.SpringConfig
+	local damping = dampingOverride or (if targetScale < 1 then cfg.PressDamping else cfg.ReleaseDamping)
+	local freq = freqOverride or (if targetScale < 1 then cfg.PressFrequency else cfg.ReleaseFrequency)
+	if spr and type(spr.target) == "function" then
+		PetSimMenuTheme.SpringTarget(scaleObj, damping, freq, { Scale = targetScale })
+		return
+	end
 	local ok, tween = pcall(function()
 		return TweenService:Create(
 			scaleObj,
-			TweenInfo.new(duration, style, Enum.EasingDirection.Out),
+			TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{ Scale = targetScale }
 		)
 	end)
@@ -784,6 +907,38 @@ local function connectIfSignal(trove: any, sig: any, cb: () -> ()): ()
 	if typeof(sig) == "RBXScriptSignal" or (type(sig) == "table" and type(sig.Connect) == "function") then
 		trove:Connect(sig, cb)
 	end
+end
+
+--- Ajoute un micro-survol `spr` sur une carte (bureau uniquement, zéro hover collant tactile).
+function PetSimMenuTheme.WireCardHover(card: GuiObject): ()
+	if card:GetAttribute("__PetSimCardHoverWired") then
+		return
+	end
+	card:SetAttribute("__PetSimCardHoverWired", true)
+
+	local scaleObj = card:FindFirstChild("__PetSimCardHoverScale")
+	if not (scaleObj and scaleObj:IsA("UIScale")) then
+		local newScale = Instance.new("UIScale")
+		newScale.Name = "__PetSimCardHoverScale"
+		newScale.Scale = 1
+		newScale.Parent = card
+		scaleObj = newScale
+	end
+	local uiScale = scaleObj :: UIScale
+	local trove = getInstanceTrove(card)
+	trove:Add(function()
+		PetSimMenuTheme.SpringStop(uiScale, "Scale")
+	end)
+	connectIfSignal(trove, card.MouseEnter, function()
+		if hasHoverPointer() and not _reducedMotion then
+			local cfg = PetSimMenuTheme.SpringConfig
+			PetSimMenuTheme.SpringTarget(uiScale, cfg.CardHoverDamping, cfg.CardHoverFrequency, { Scale = 1.028 })
+		end
+	end)
+	connectIfSignal(trove, card.MouseLeave, function()
+		local cfg = PetSimMenuTheme.SpringConfig
+		PetSimMenuTheme.SpringTarget(uiScale, cfg.CardHoverDamping, cfg.CardHoverFrequency, { Scale = 1.0 })
+	end)
 end
 
 -- Crée/réutilise un calque texte enfant (`__PetSimAutoLabel`) au-dessus du UIGradient d'un TextButton nu
@@ -893,7 +1048,7 @@ local function ensureAutoTextLabel(btn: TextButton, padX: number?, padY: number?
 	return label
 end
 
--- Branche le rebond survol / pression sur un `GuiButton` (une seule fois, nettoyé par `Trove`)
+-- Branche le rebond ressort `spr` survol / pression sur un `GuiButton` (nettoyé par `Trove`)
 local function wireButtonBounce(btn: GuiButton, enabled: boolean): ()
 	_bounceEnabledByButton[btn] = enabled
 
@@ -911,6 +1066,7 @@ local function wireButtonBounce(btn: GuiButton, enabled: boolean): ()
 
 	local uiScale = scaleObj :: UIScale
 	if not enabled then
+		PetSimMenuTheme.SpringStop(uiScale, "Scale")
 		uiScale.Scale = 1
 	end
 
@@ -920,25 +1076,33 @@ local function wireButtonBounce(btn: GuiButton, enabled: boolean): ()
 	btn:SetAttribute("__PetSimBounceWired", true)
 
 	local trove = getInstanceTrove(btn)
+	trove:Add(function()
+		PetSimMenuTheme.SpringStop(uiScale, "Scale")
+	end)
 	connectIfSignal(trove, btn.MouseEnter, function()
 		if hasHoverPointer() and _bounceEnabledByButton[btn] and btn.Active then
-			tweenButtonScale(btn, uiScale, 1.03, 0.12, Enum.EasingStyle.Quad)
+			local cfg = PetSimMenuTheme.SpringConfig
+			tweenButtonScale(btn, uiScale, 1.04, 0.12, nil, cfg.HoverDamping, cfg.HoverFrequency)
 		end
 	end)
 	connectIfSignal(trove, btn.MouseLeave, function()
-		tweenButtonScale(btn, uiScale, 1.0, 0.14, Enum.EasingStyle.Quad)
+		local cfg = PetSimMenuTheme.SpringConfig
+		tweenButtonScale(btn, uiScale, 1.0, 0.14, nil, cfg.HoverDamping, cfg.HoverFrequency)
 	end)
 	connectIfSignal(trove, btn.MouseButton1Down, function()
 		if _bounceEnabledByButton[btn] and btn.Active then
-			-- Enfoncement net 0.96 sans overshoot (roblox-ui-motion)
-			tweenButtonScale(btn, uiScale, 0.96, 0.10, Enum.EasingStyle.Quad)
+			-- Enfoncement ressort `spr` net à 0.96 sans overshoot
+			local cfg = PetSimMenuTheme.SpringConfig
+			tweenButtonScale(btn, uiScale, 0.96, 0.10, nil, cfg.PressDamping, cfg.PressFrequency)
 		end
 	end)
 	connectIfSignal(trove, btn.MouseButton1Up, function()
-		-- Toujours revenir à 1.0 (évite un bouton bloqué à 1.02 sur tactile)
+		-- Retour ressort `spr` vers 1.0 (jamais bloqué grossi sur tactile)
 		if _bounceEnabledByButton[btn] then
-			tweenButtonScale(btn, uiScale, 1.0, 0.16, Enum.EasingStyle.Quad)
+			local cfg = PetSimMenuTheme.SpringConfig
+			tweenButtonScale(btn, uiScale, 1.0, 0.16, nil, cfg.ReleaseDamping, cfg.ReleaseFrequency)
 		else
+			PetSimMenuTheme.SpringStop(uiScale, "Scale")
 			uiScale.Scale = 1
 		end
 	end)
@@ -1318,7 +1482,7 @@ function PetSimMenuTheme.ApplyPanelFrame(frame: GuiObject, opts: PanelApplyOptio
 			sf.Size = UDim2.fromScale(1, 1)
 			sf.AnchorPoint = Vector2.new(0, 0)
 			sf.BackgroundColor3 = PetSimMenuTheme.Colors.WindowShadow
-			sf.BackgroundTransparency = 0.78
+			sf.BackgroundTransparency = 0.72
 			sf.BorderSizePixel = 0
 			sf.Active = false
 			sf.Selectable = false
@@ -1326,12 +1490,45 @@ function PetSimMenuTheme.ApplyPanelFrame(frame: GuiObject, opts: PanelApplyOptio
 			shadowFrame = sf
 		end
 		if shadowFrame then
+			shadowFrame.BackgroundTransparency = 0.72
 			shadowFrame.Position = UDim2.fromOffset(0, if isCompact then 5 else 7)
 			shadowFrame.ZIndex = math.max(0, frame.ZIndex - 1)
 			ensureCorner(shadowFrame, "__PetSimCorner", cornerRadius)
 		end
 	elseif existingShadow then
 		existingShadow:Destroy()
+	end
+
+	-- Reflet spéculaire supérieur discret pour donner du relief façon Pet Sim 99
+	local existingSheen = frame:FindFirstChild("__PetSimPanelSheen")
+	if not hasDirectLayout(frame) then
+		local sheen: Frame
+		if existingSheen and existingSheen:IsA("Frame") then
+			sheen = existingSheen
+		else
+			if existingSheen then
+				existingSheen:Destroy()
+			end
+			sheen = Instance.new("Frame")
+			sheen.Name = "__PetSimPanelSheen"
+			sheen.BorderSizePixel = 0
+			sheen.Active = false
+			sheen.Selectable = false
+			sheen.Parent = frame
+		end
+		sheen.Position = UDim2.fromOffset(math.max(4, math.floor(strokeThickness + 1)), 3)
+		sheen.Size = UDim2.new(1, -math.max(8, math.floor((strokeThickness + 1) * 2)), 0, if isCompact then 14 else 20)
+		sheen.BackgroundColor3 = Color3.new(1, 1, 1)
+		sheen.BackgroundTransparency = 0.58
+		sheen.ZIndex = frame.ZIndex + 1
+		ensureCorner(sheen, "__PetSimCorner", math.max(6, cornerRadius - 4))
+		local sheenGrad = ensureGradient(sheen, "__PetSimSheenGrad", Color3.new(1, 1, 1), Color3.new(1, 1, 1), 90)
+		sheenGrad.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+	elseif existingSheen then
+		existingSheen:Destroy()
 	end
 
 	return {
@@ -1584,6 +1781,43 @@ function PetSimMenuTheme.ApplyCardStyle(frame: GuiObject, opts: CardStyleOptions
 		end
 	elseif existingSparkles then
 		existingSparkles:Destroy()
+	end
+
+	-- Reflet spéculaire subtil en haut de la carte pour renforcer la profondeur tactile
+	local existingCardSheen = frame:FindFirstChild("__PetSimCardSheen")
+	if not hasDirectLayout(frame) then
+		local sheen: Frame
+		if existingCardSheen and existingCardSheen:IsA("Frame") then
+			sheen = existingCardSheen
+		else
+			if existingCardSheen then
+				existingCardSheen:Destroy()
+			end
+			sheen = Instance.new("Frame")
+			sheen.Name = "__PetSimCardSheen"
+			sheen.BorderSizePixel = 0
+			sheen.Active = false
+			sheen.Selectable = false
+			sheen.Parent = frame
+		end
+		sheen.Position = UDim2.fromOffset(3, 2)
+		sheen.Size = UDim2.new(1, -6, 0, 10)
+		sheen.BackgroundColor3 = Color3.new(1, 1, 1)
+		sheen.BackgroundTransparency = if isSelected or isMythic then 0.42 else 0.56
+		sheen.ZIndex = frame.ZIndex + 1
+		ensureCorner(sheen, "__PetSimCorner", math.max(4, cornerRadius - 3))
+		local grad = ensureGradient(sheen, "__PetSimSheenGrad", Color3.new(1, 1, 1), Color3.new(1, 1, 1), 90)
+		grad.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+	elseif existingCardSheen then
+		existingCardSheen:Destroy()
+	end
+
+	-- Survol ressort desktop (1.028) sur boutons et cartes avec enableHover = true
+	if frame:IsA("GuiButton") or (opts ~= nil and opts.enableHover == true) then
+		PetSimMenuTheme.WireCardHover(frame)
 	end
 end
 

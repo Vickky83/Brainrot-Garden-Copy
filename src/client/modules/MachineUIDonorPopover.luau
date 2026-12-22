@@ -239,6 +239,9 @@ function MachineUIDonorPopover.Create(deps: {
 	local popoverAnimToken = 0
 	local function closeDonorPopover()
 		popoverAnimToken += 1
+		if type(PetSimMenuTheme.SpringStop) == "function" then
+			PetSimMenuTheme.SpringStop(PopoverAnimScale, "Scale")
+		end
 		local prevPanelTw = activeTweens[PopoverAnimScale]
 		if prevPanelTw then
 			prevPanelTw:Cancel()
@@ -284,28 +287,32 @@ function MachineUIDonorPopover.Create(deps: {
 			end
 		end)
 		bgTw:Play()
-		-- Entrée popover sobre 0.95 -> 1.0 en 0.18s Quart Out (roblox-ui-motion)
+		-- Entrée popover par ressort spr (repli TweenService si indisponible)
 		local prevScaleTw = activeTweens[PopoverAnimScale]
 		if prevScaleTw then
 			prevScaleTw:Cancel()
 			activeTweens[PopoverAnimScale] = nil
 		end
-		PopoverAnimScale.Scale = 0.95
-		local scaleTw = TweenService:Create(
-			PopoverAnimScale,
-			TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-			{ Scale = 1 }
-		)
-		activeTweens[PopoverAnimScale] = scaleTw
-		scaleTw.Completed:Connect(function()
-			if activeTweens[PopoverAnimScale] == scaleTw then
-				activeTweens[PopoverAnimScale] = nil
-			end
-			if popoverAnimToken == token then
-				PopoverAnimScale.Scale = 1
-			end
-		end)
-		scaleTw:Play()
+		if type(PetSimMenuTheme.AnimatePopoverOpen) == "function" then
+			PetSimMenuTheme.AnimatePopoverOpen(PopoverAnimScale)
+		else
+			PopoverAnimScale.Scale = 0.95
+			local scaleTw = TweenService:Create(
+				PopoverAnimScale,
+				TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+				{ Scale = 1 }
+			)
+			activeTweens[PopoverAnimScale] = scaleTw
+			scaleTw.Completed:Connect(function()
+				if activeTweens[PopoverAnimScale] == scaleTw then
+					activeTweens[PopoverAnimScale] = nil
+				end
+				if popoverAnimToken == token then
+					PopoverAnimScale.Scale = 1
+				end
+			end)
+			scaleTw:Play()
+		end
 	end
 
 	panelTrove:Connect(DonorPopoverBackdrop.MouseButton1Click, function()

@@ -29,6 +29,29 @@ local VFXAssets = (require :: any)(SharedFolder:WaitForChild("VFXAssets"))
 local VFXConfig = (require :: any)(SharedFolder:WaitForChild("VFXConfig"))
 local JuiceConfig = (require :: any)(SharedFolder:WaitForChild("JuiceConfig"))
 
+-- Chargement protégé de RbxCameraShaker (secousses Perlin fluides) et PetSimMenuTheme (Effets réduits)
+local PackagesFolder = SharedFolder:FindFirstChild("Packages")
+local CameraShaker: any = nil
+if PackagesFolder then
+	local shakerMod = PackagesFolder:FindFirstChild("CameraShaker")
+	if shakerMod then
+		local ok, loaded = pcall(require, shakerMod)
+		if ok then
+			CameraShaker = loaded
+		end
+	end
+end
+local PetSimMenuThemeRef: any = nil
+do
+	local themeMod = script.Parent:FindFirstChild("PetSimMenuTheme")
+	if themeMod and themeMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, themeMod)
+		if ok then
+			PetSimMenuThemeRef = loaded
+		end
+	end
+end
+
 export type VFXQuality = "Eleve" | "Leger"
 
 export type CombatVFXEvent = {
@@ -619,12 +642,74 @@ function VFXCore.spawnShockRingMesh(
 	end)
 end
 
--- Micro-secousse caméra douce (désactivée en qualité "Leger" et au-delà de 55 st)
+-- Instance paresseuse de `RbxCameraShaker` pilotée par `StepCameraShake` (offset appliqué sur `Humanoid.CameraOffset`)
+local _activeCameraShaker: any = nil
+local _lastShakeUpdateClock: number = 0
+local _lastShakeHumanoid: Humanoid? = nil
+local _lastShakeOffset: Vector3 = Vector3.zero
+
+local function isCameraShakeBlocked(): boolean
+	if VFXCore.getPreset().allowCameraShake ~= true then
+		return true
+	end
+	if PetSimMenuThemeRef and type(PetSimMenuThemeRef.IsReducedMotion) == "function" then
+		if PetSimMenuThemeRef.IsReducedMotion() then
+			return true
+		end
+	end
+	return false
+end
+
+local function ensureCameraShaker(): any
+	if _activeCameraShaker then
+		return _activeCameraShaker
+	end
+	if not CameraShaker or type(CameraShaker.new) ~= "function" then
+		return nil
+	end
+	local ok, inst = pcall(function()
+		return CameraShaker.new(Enum.RenderPriority.Camera.Value, function(shakeCFrame: CFrame)
+			_lastShakeOffset = shakeCFrame.Position
+		end)
+	end)
+	if ok and inst then
+		_activeCameraShaker = inst
+	end
+	return _activeCameraShaker
+end
+
+--- Déclenche un preset fluide `RbxCameraShaker` (BossArrival, BossStomp, Explosion, SmallHit).
+function VFXCore.TriggerPresetShake(presetName: "BossArrival" | "BossStomp" | "Explosion" | "SmallHit"): ()
+	if isCameraShakeBlocked() then
+		return
+	end
+	local shaker = ensureCameraShaker()
+	if not shaker then
+		return
+	end
+	local player = S.currentContext.LocalPlayer or Players.LocalPlayer
+	local char = if player then player.Character else nil
+	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+	if hum then
+		_lastShakeHumanoid = hum
+	end
+	if presetName == "BossArrival" then
+		shaker:ShakeOnce(0.42, 4.5, 0.04, 0.34, Vector3.new(0.8, 1.0, 0), Vector3.zero)
+	elseif presetName == "BossStomp" then
+		shaker:ShakeOnce(0.50, 5.8, 0.02, 0.36, Vector3.new(0.9, 1.1, 0), Vector3.zero)
+	elseif presetName == "Explosion" then
+		shaker:ShakeOnce(0.32, 6.4, 0.02, 0.24, Vector3.new(0.7, 0.7, 0), Vector3.zero)
+	else
+		shaker:ShakeOnce(0.14, 4.8, 0.02, 0.14, Vector3.new(0.45, 0.45, 0), Vector3.zero)
+	end
+end
+
+-- Micro-secousse caméra douce via RbxCameraShaker (désactivée en qualité "Leger" / Effets réduits et > 55 st)
 function VFXCore.triggerCameraMicroShake(worldPos: Vector3, durationSec: number, intensity: number)
 	if intensity <= 0.001 or durationSec <= 0.001 then
 		return
 	end
-	if VFXCore.getPreset().allowCameraShake ~= true then
+	if isCameraShakeBlocked() then
 		return
 	end
 	local refPos = VFXCore.getReferencePosition()
@@ -638,6 +723,23 @@ function VFXCore.triggerCameraMicroShake(worldPos: Vector3, durationSec: number,
 		return
 	end
 
+	local shaker = ensureCameraShaker()
+	if shaker then
+		_lastShakeHumanoid = hum
+		local fadeIn = math.min(0.04, durationSec * 0.18)
+		local fadeOut = math.max(0.08, durationSec - fadeIn)
+		shaker:ShakeOnce(
+			math.clamp(intensity, 0.05, 0.85),
+			5.5,
+			fadeIn,
+			fadeOut,
+			Vector3.new(0.9, 0.75, 0),
+			Vector3.zero
+		)
+		return
+	end
+
+	-- Fallback legacy si CameraShaker indisponible
 	S.activeShakeToken += 1
 	if S.activeShakeState and S.activeShakeState.hum ~= hum and S.activeShakeState.hum.Parent then
 		S.activeShakeState.hum.CameraOffset = Vector3.zero
@@ -794,13 +896,48 @@ end
 -- Noyau blanc-jaune (#F5FFAA) + éclaboussure verte (#A5FF37) + FB_AcidSplash_4x4
 -- + flaque/anneau translucide au sol uniquement sur ChampiAcide (sp == "ChampiAcide") en Mode B/N5
 
--- Avance la micro-secousse caméra active (remet toujours CameraOffset à zéro en fin/annulation)
+-- Avance la secousse caméra active (RbxCameraShaker prioritaire + fallback legacy, remet toujours CameraOffset à zéro)
 function VFXCore.StepCameraShake(nowClock: number)
+	local dt = if _lastShakeUpdateClock > 0 then math.clamp(nowClock - _lastShakeUpdateClock, 0, 0.05) else (1 / 60)
+	_lastShakeUpdateClock = nowClock
+
+	if _activeCameraShaker then
+		local player = S.currentContext.LocalPlayer or Players.LocalPlayer
+		local char = if player then player.Character else nil
+		local hum = if char then char:FindFirstChildOfClass("Humanoid") else _lastShakeHumanoid
+		if hum and hum.Parent then
+			_lastShakeHumanoid = hum
+		end
+		if isCameraShakeBlocked() or not hum or not hum.Parent or hum.Health <= 0 then
+			_lastShakeOffset = Vector3.zero
+			if _lastShakeHumanoid and _lastShakeHumanoid.Parent then
+				_lastShakeHumanoid.CameraOffset = Vector3.zero
+			end
+			pcall(function()
+				_activeCameraShaker:Update(dt)
+			end)
+			_lastShakeOffset = Vector3.zero
+		else
+			local ok = pcall(function()
+				_activeCameraShaker:Update(dt)
+			end)
+			if ok then
+				if _lastShakeOffset.Magnitude > 0.0005 then
+					hum.CameraOffset = _lastShakeOffset
+				elseif hum.CameraOffset.Magnitude > 0.0005 and not S.activeShakeState then
+					hum.CameraOffset = Vector3.zero
+				end
+			else
+				hum.CameraOffset = Vector3.zero
+			end
+		end
+	end
+
 	if not S.activeShakeState then
 		return
 	end
 	local shake = S.activeShakeState
-	if shake.token ~= S.activeShakeToken or not shake.hum.Parent then
+	if shake.token ~= S.activeShakeToken or not shake.hum.Parent or isCameraShakeBlocked() then
 		if shake.hum.Parent then
 			shake.hum.CameraOffset = Vector3.zero
 		end

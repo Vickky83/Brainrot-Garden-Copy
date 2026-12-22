@@ -787,7 +787,11 @@ function VisualFXController.Init(ctx: VisualFXContext)
 			label.TextTransparency = 1
 			stroke.Transparency = 1
 			local enterInfo = TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-			TweenService:Create(toastScale, enterInfo, { Scale = 1 }):Play()
+			if PetSimMenuTheme and type(PetSimMenuTheme.SpringTarget) == "function" then
+				PetSimMenuTheme.SpringTarget(toastScale, 0.78, 6.5, { Scale = 1 })
+			else
+				TweenService:Create(toastScale, enterInfo, { Scale = 1 }):Play()
+			end
 			TweenService:Create(toast, enterInfo, { BackgroundTransparency = 0.12 }):Play()
 			TweenService:Create(label, enterInfo, { TextTransparency = 0 }):Play()
 			TweenService:Create(stroke, enterInfo, { Transparency = 0 }):Play()

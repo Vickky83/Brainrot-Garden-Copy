@@ -64,6 +64,10 @@ local TutorialController: any = (require :: any)(ClientModules:WaitForChild("Tut
 local AudioManager: any = (require :: any)(ClientModules:WaitForChild("AudioManager"))
 local SettingsUI: any = (require :: any)(ClientModules:WaitForChild("SettingsUI"))
 local JuiceSwitcherUI: any = (require :: any)(ClientModules:WaitForChild("JuiceSwitcherUI"))
+local ClientUIStore: any = (require :: any)(ClientModules:WaitForChild("ClientUIStore"))
+local VideComboHud: any = (require :: any)(ClientModules:WaitForChild("VideComboHud"))
+local DevInspectorUI: any = (require :: any)(ClientModules:WaitForChild("DevInspectorUI"))
+local VFXCore: any = (require :: any)(ClientModules:WaitForChild("VFXCore"))
 
 local COLORS = UIHelpers.COLORS
 
@@ -679,6 +683,7 @@ juiceSwitcherUI = JuiceSwitcherUI.Init({
 	MachinePanel = if machineUI then machineUI.Panel else nil,
 	SettingsPanel = if settingsUI then settingsUI.Panel else nil,
 	OnModeSelected = function(mode: string)
+		ClientUIStore.SetJuiceMode(mode)
 		local profile = JuiceConfig.GetProfile(mode :: any)
 		local accent = if mode == "B"
 			then COLORS.AccentGold
@@ -699,6 +704,21 @@ local function syncJuiceSwitcherDevGate()
 end
 syncJuiceSwitcherDevGate()
 ReplicatedStorage:GetAttributeChangedSignal("DevToolsEnabled"):Connect(syncJuiceSwitcherDevGate)
+
+-- Badge combo réactif flottant (Vide + Vide.spring + Charm) & inspecteur dev Studio (Iris F8)
+VideComboHud.Init({
+	ScreenGui = ScreenGui,
+	ClientUIStore = ClientUIStore,
+})
+DevInspectorUI.Init({
+	ScreenGui = ScreenGui,
+	ClientUIStore = ClientUIStore,
+	PetSimMenuTheme = PetSimMenuTheme,
+	VFXCore = VFXCore,
+	OnToggleReducedMotion = function(enabled: boolean)
+		ClientUIStore.SetReducedMotion(enabled)
+	end,
+})
 WeatherVisuals.Init({
 	LocalPlayer = LocalPlayer,
 	ScreenGui = ScreenGui,
@@ -852,7 +872,7 @@ local function getOrCreateModalAnimScale(panel: GuiObject): UIScale
 	return scale
 end
 
--- Ouvre ou ferme un panneau avec fermeture synchrone (`Visible = false`) et animation fluide à l'ouverture
+-- Ouvre ou ferme un panneau avec fermeture synchrone (`Visible = false`) et ressort spr à l'ouverture
 local function applyPanelVisibility(panel: GuiObject, shouldOpen: boolean)
 	local wasVisible = panel.Visible
 	local nextToken = (panelAnimTokens[panel] or 0) + 1
@@ -865,6 +885,9 @@ local function applyPanelVisibility(panel: GuiObject, shouldOpen: boolean)
 	end
 
 	local animScale = getOrCreateModalAnimScale(panel)
+	if PetSimMenuTheme and type(PetSimMenuTheme.SpringStop) == "function" then
+		PetSimMenuTheme.SpringStop(animScale, "Scale")
+	end
 	if not shouldOpen then
 		animScale.Scale = 1
 		panel.Visible = false
@@ -885,23 +908,27 @@ local function applyPanelVisibility(panel: GuiObject, shouldOpen: boolean)
 		return
 	end
 
-	-- Entrée modale sobre 0.96 -> 1.0 en 0.22s Quart Out (roblox-ui-motion)
-	animScale.Scale = 0.96
-	local tw = TweenService:Create(
-		animScale,
-		TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-		{ Scale = 1 }
-	)
-	activePanelTweens[panel] = tw
-	tw.Completed:Connect(function()
-		if activePanelTweens[panel] == tw then
-			activePanelTweens[panel] = nil
-		end
-		if panelAnimTokens[panel] == nextToken then
-			animScale.Scale = 1
-		end
-	end)
-	tw:Play()
+	-- Entrée modale ressort spr (repli TweenService Quart Out si indisponible)
+	if PetSimMenuTheme and type(PetSimMenuTheme.AnimateModalOpen) == "function" then
+		PetSimMenuTheme.AnimateModalOpen(animScale)
+	else
+		animScale.Scale = 0.96
+		local tw = TweenService:Create(
+			animScale,
+			TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		)
+		activePanelTweens[panel] = tw
+		tw.Completed:Connect(function()
+			if activePanelTweens[panel] == tw then
+				activePanelTweens[panel] = nil
+			end
+			if panelAnimTokens[panel] == nextToken then
+				animScale.Scale = 1
+			end
+		end)
+		tw:Play()
+	end
 end
 
 setPanelOpen = function(
@@ -925,6 +952,7 @@ setPanelOpen = function(
 		plotInteraction.SetJuiceAimMode(false)
 	end
 
+	ClientUIStore.SetOpenPanel(panelName)
 	applyPanelVisibility(machineUI.Panel, panelName == "Machine")
 	applyPanelVisibility(shopUI.Panel, panelName == "Shop")
 	applyPanelVisibility(codexUI.Panel, panelName == "Codex")
@@ -1098,6 +1126,7 @@ local function applyGameState(newState: any)
 			plotInteraction.SyncState(currentState)
 		end
 		hud.RefreshTopBar(currentState)
+		ClientUIStore.SyncFromGameState(currentState)
 		maybeShowOfflineHarvestToast()
 		if newState.quests ~= nil then
 			local qReady = if typeof(currentState.quests) == "table" then (currentState.quests :: any).readyCount else 0
@@ -1211,6 +1240,7 @@ local function applyGameState(newState: any)
 	end
 
 	hud.RefreshTopBar(currentState)
+	ClientUIStore.SyncFromGameState(currentState)
 	maybeShowOfflineHarvestToast()
 	hud.RebuildHotbarIfNeeded(currentState)
 	local fullReady = if typeof(currentState.quests) == "table" then (currentState.quests :: any).readyCount else 0

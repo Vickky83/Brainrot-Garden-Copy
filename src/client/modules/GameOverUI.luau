@@ -509,6 +509,9 @@ function GameOverUI.Init(ctx: GameOverUIContext): GameOverController
 
 	local function cancelOpenTweens()
 		gameOverAnimToken += 1
+		if type(PetSimMenuTheme.SpringStop) == "function" then
+			PetSimMenuTheme.SpringStop(GameOverAnimScale, "Scale")
+		end
 		if activePanelOpenTween then
 			activePanelOpenTween:Cancel()
 			activePanelOpenTween = nil
@@ -658,21 +661,14 @@ function GameOverUI.Init(ctx: GameOverUIContext): GameOverController
 				Backdrop.BackgroundTransparency = 0.42
 				return
 			end
-			-- Ouverture par UIScale (0.96 -> 1.0, 0.24s Quart Out) + fade du fond
-			GameOverAnimScale.Scale = 0.96
+			-- Ouverture par ressort spr (repli TweenService si indisponible) + fade du fond
 			Backdrop.BackgroundTransparency = 1
 			local bgTw = TweenService:Create(
 				Backdrop,
 				TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 				{ BackgroundTransparency = 0.42 }
 			)
-			local scTw = TweenService:Create(
-				GameOverAnimScale,
-				TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-				{ Scale = 1 }
-			)
 			activeBackdropTween = bgTw
-			activePanelOpenTween = scTw
 			bgTw.Completed:Connect(function()
 				if activeBackdropTween == bgTw then
 					activeBackdropTween = nil
@@ -681,16 +677,27 @@ function GameOverUI.Init(ctx: GameOverUIContext): GameOverController
 					Backdrop.BackgroundTransparency = 0.42
 				end
 			end)
-			scTw.Completed:Connect(function()
-				if activePanelOpenTween == scTw then
-					activePanelOpenTween = nil
-				end
-				if gameOverAnimToken == token then
-					GameOverAnimScale.Scale = 1
-				end
-			end)
 			bgTw:Play()
-			scTw:Play()
+			if type(PetSimMenuTheme.AnimateModalOpen) == "function" then
+				PetSimMenuTheme.AnimateModalOpen(GameOverAnimScale)
+			else
+				GameOverAnimScale.Scale = 0.96
+				local scTw = TweenService:Create(
+					GameOverAnimScale,
+					TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+					{ Scale = 1 }
+				)
+				activePanelOpenTween = scTw
+				scTw.Completed:Connect(function()
+					if activePanelOpenTween == scTw then
+						activePanelOpenTween = nil
+					end
+					if gameOverAnimToken == token then
+						GameOverAnimScale.Scale = 1
+					end
+				end)
+				scTw:Play()
+			end
 		end
 	end
 

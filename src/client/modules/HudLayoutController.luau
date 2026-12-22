@@ -73,8 +73,18 @@ local ConfigEconomyAndRetention = (require :: any)(SharedFolder:WaitForChild("Co
 local AudioManager: any = (require :: any)(script.Parent:WaitForChild("AudioManager"))
 local GW2Components = (require :: any)(script.Parent:WaitForChild("GW2Components"))
 local PetSimMenuTheme: any = (require :: any)(script.Parent:WaitForChild("PetSimMenuTheme"))
+local ClientUIStore: any = nil
+do
+	local storeMod = script.Parent:FindFirstChild("ClientUIStore")
+	if storeMod and storeMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, storeMod)
+		if ok then
+			ClientUIStore = loaded
+		end
+	end
+end
 
--- Micro-enfoncement tactile 0.96 (Quad Out 0.10 s) et retour propre 1.0 (0.16 s / 0.14 s), annulé proprement via Trove
+-- Micro-enfoncement tactile 0.96 / retour 1.0 piloté par ressorts `spr` (nettoyé via Trove)
 local function wireMicroPress(trove: any, btn: GuiButton)
 	local existing = btn:FindFirstChild("MicroPressScale")
 	local scaleObj: UIScale
@@ -86,45 +96,38 @@ local function wireMicroPress(trove: any, btn: GuiButton)
 		scaleObj.Scale = 1
 		scaleObj.Parent = btn
 	end
-	local activeTween: Tween? = nil
-	local function animateTo(target: number, duration: number)
-		if activeTween then
-			activeTween:Cancel()
-			activeTween = nil
-		end
-		if PetSimMenuTheme.IsReducedMotion() or duration <= 0 then
+	local function animateTo(target: number)
+		if PetSimMenuTheme.IsReducedMotion() then
+			if type(PetSimMenuTheme.SpringStop) == "function" then
+				PetSimMenuTheme.SpringStop(scaleObj, "Scale")
+			end
 			scaleObj.Scale = target
 			return
 		end
-		local tw = TweenService:Create(
-			scaleObj,
-			TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Scale = target }
-		)
-		activeTween = tw
-		tw.Completed:Connect(function()
-			if activeTween == tw then
-				activeTween = nil
-			end
-		end)
-		tw:Play()
+		local cfg = PetSimMenuTheme.SpringConfig
+		if type(PetSimMenuTheme.SpringTarget) == "function" and cfg then
+			local damp = if target < 1 then cfg.PressDamping else cfg.ReleaseDamping
+			local freq = if target < 1 then cfg.PressFrequency else cfg.ReleaseFrequency
+			PetSimMenuTheme.SpringTarget(scaleObj, damp, freq, { Scale = target })
+		else
+			scaleObj.Scale = target
+		end
 	end
 	trove:Add(function()
-		if activeTween then
-			activeTween:Cancel()
-			activeTween = nil
+		if type(PetSimMenuTheme.SpringStop) == "function" then
+			PetSimMenuTheme.SpringStop(scaleObj, "Scale")
 		end
 	end)
 	trove:Connect(btn.MouseButton1Down, function()
 		if btn.Active then
-			animateTo(0.96, 0.10)
+			animateTo(0.96)
 		end
 	end)
 	trove:Connect(btn.MouseButton1Up, function()
-		animateTo(1, 0.16)
+		animateTo(1)
 	end)
 	trove:Connect(btn.MouseLeave, function()
-		animateTo(1, 0.14)
+		animateTo(1)
 	end)
 end
 
@@ -1879,22 +1882,29 @@ local function buildLeftAndMenuSection(
 			activeDrawerTween:Cancel()
 			activeDrawerTween = nil
 		end
+		if type(PetSimMenuTheme.SpringStop) == "function" then
+			PetSimMenuTheme.SpringStop(drawerAnimScale, "Scale")
+		end
 		MenuDrawer.Visible = nextOpen
 		if nextOpen and not PetSimMenuTheme.IsReducedMotion() then
-			drawerAnimScale.Scale = 0.95
-			local tw = TweenService:Create(
-				drawerAnimScale,
-				TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-				{ Scale = 1 }
-			)
-			activeDrawerTween = tw
-			tw.Completed:Connect(function()
-				if activeDrawerTween == tw then
-					activeDrawerTween = nil
-				end
-				drawerAnimScale.Scale = 1
-			end)
-			tw:Play()
+			if type(PetSimMenuTheme.AnimatePopoverOpen) == "function" then
+				PetSimMenuTheme.AnimatePopoverOpen(drawerAnimScale)
+			else
+				drawerAnimScale.Scale = 0.95
+				local tw = TweenService:Create(
+					drawerAnimScale,
+					TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+					{ Scale = 1 }
+				)
+				activeDrawerTween = tw
+				tw.Completed:Connect(function()
+					if activeDrawerTween == tw then
+						activeDrawerTween = nil
+					end
+					drawerAnimScale.Scale = 1
+				end)
+				tw:Play()
+			end
 		else
 			drawerAnimScale.Scale = 1
 		end
@@ -2806,7 +2816,15 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			local isSelected = entry ~= nil and entry.seedKey == selectedSeedKey
 			UISkinHelper.ApplySlotSkin(ref.button, isSelected, { sliceScale = 0.36 })
 
-			ref.button.Position = UDim2.fromOffset(0, if isSelected then 0 else SELECTED_LIFT)
+			local targetPos = UDim2.fromOffset(0, if isSelected then 0 else SELECTED_LIFT)
+			if not PetSimMenuTheme.IsReducedMotion() and type(PetSimMenuTheme.SpringTarget) == "function" then
+				PetSimMenuTheme.SpringTarget(ref.button, 0.78, 7.0, { Position = targetPos })
+			else
+				if type(PetSimMenuTheme.SpringStop) == "function" then
+					PetSimMenuTheme.SpringStop(ref.button, "Position")
+				end
+				ref.button.Position = targetPos
+			end
 
 			-- Bandeau prix toujours ardoise sombre + blanc pur détouré (corrige le bavure illisible `50 $` sur carte or)
 			ref.priceBand.BackgroundColor3 = Color3.fromRGB(19, 32, 46) -- #13202E
@@ -3382,7 +3400,11 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			prev:Cancel()
 			activeBadgePulseTweens[scaleObj] = nil
 		end
-		local clampedPeak = math.clamp(math.max(scaleObj.Scale, peakScale), 1.04, 1.50)
+		local clampedPeak = math.clamp(peakScale, 1.04, 1.26)
+		if type(PetSimMenuTheme.AnimateCounterPulse) == "function" then
+			PetSimMenuTheme.AnimateCounterPulse(scaleObj, clampedPeak)
+			return
+		end
 		scaleObj.Scale = clampedPeak
 		local tw = TweenService:Create(
 			scaleObj,
@@ -4418,6 +4440,9 @@ function HudLayoutController.Init(ctx: HudInitContext): HudController
 			elseif vpY >= 900 then 1.12
 			else 1
 		currentHudScale = scale
+		if ClientUIStore and type(ClientUIStore.SetHudScale) == "function" then
+			ClientUIStore.SetHudScale(scale)
+		end
 		for _, sc in ipairs(responsiveScales) do
 			sc.Scale = scale
 		end
