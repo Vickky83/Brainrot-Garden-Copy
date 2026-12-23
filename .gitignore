@@ -32,6 +32,7 @@
 # --- Médias lourds (textures, rendus, captures, vidéos, sons, PDF) ---
 *.png
 *.jpg
+!docs/handoff_ui_vfx_packages/renders/*.jpg
 *.jpeg
 *.webp
 *.gif
