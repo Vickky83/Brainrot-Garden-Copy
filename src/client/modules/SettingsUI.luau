@@ -1087,11 +1087,29 @@ function SettingsUI.Init(ctx: SettingsUIContext): SettingsUIHandle
 		uiTrove:Add(unsubSkin)
 	end
 
-	-- Surveillance réactive de la résolution (ex. Simulateur Mobile 800×360)
+	-- Dimensionnement responsive QHD (820×680) et CloseBtn tactile (36 ultra-compact / 44 mobile / 40 desktop)
+	local function applyResponsiveSettingsLayout()
+		local camNow = Workspace.CurrentCamera
+		local vpY = if camNow and camNow.ViewportSize.Y > 0 then camNow.ViewportSize.Y else screenGui.AbsoluteSize.Y
+		local isUltraCompact = vpY > 0 and vpY < 390
+		local isCompact = vpY > 0 and vpY < 450
+		if vpY >= 1300 then
+			panelConstraint.MaxSize = Vector2.new(820, 680)
+		else
+			panelConstraint.MaxSize = Vector2.new(620, 540)
+		end
+		local closeSz = if isUltraCompact then 36 elseif isCompact then 44 else 40
+		CloseBtn.Size = UDim2.fromOffset(closeSz, closeSz)
+	end
+	applyResponsiveSettingsLayout()
+	uiTrove:Connect(screenGui:GetPropertyChangedSignal("AbsoluteSize"), applyResponsiveSettingsLayout)
+
+	-- Surveillance réactive de la résolution (ex. Simulateur Mobile 800×360 / QHD 2560×1440)
 	local cam = Workspace.CurrentCamera
 	if cam then
 		uiTrove:Connect(cam:GetPropertyChangedSignal("ViewportSize"), function()
 			if not isDestroyed then
+				applyResponsiveSettingsLayout()
 				LowPerfBanner.Visible = shouldShowLowPerfPrompt()
 				notifyHintChangedIfNeeded()
 			end

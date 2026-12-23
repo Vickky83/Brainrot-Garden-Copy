@@ -26,6 +26,16 @@ local VFXConfig = (require :: any)(SharedFolder:WaitForChild("VFXConfig"))
 local AudioConfig = (require :: any)(SharedFolder:WaitForChild("AudioConfig"))
 local AudioManager = (require :: any)(script.Parent:WaitForChild("AudioManager"))
 local VFXCore = (require :: any)(script.Parent:WaitForChild("VFXCore"))
+local ClientUIStore: any = nil
+do
+	local storeMod = script.Parent:FindFirstChild("ClientUIStore")
+	if storeMod and storeMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, storeMod)
+		if ok then
+			ClientUIStore = loaded
+		end
+	end
+end
 
 type CombatVFXEvent = VFXCore.CombatVFXEvent
 
@@ -1404,7 +1414,14 @@ function VFXAbilities.playLabFusionFX(worldPos: Vector3, data: { [string]: any }
 			0.55
 		)
 		VFXCore.spawnImpactBurstMesh(centerPos, gold, 0.65, 2.4, 0.35)
-		VFXCore.triggerCameraMicroShake(centerPos, 0.20, 0.32)
+		if type(VFXCore.TriggerPresetShake) == "function" then
+			VFXCore.TriggerPresetShake("Explosion")
+		else
+			VFXCore.triggerCameraMicroShake(centerPos, 0.20, 0.32)
+		end
+		if ClientUIStore and type(ClientUIStore.SetLastShakePreset) == "function" then
+			ClientUIStore.SetLastShakePreset("Explosion")
+		end
 
 		local goldBurst = Instance.new("ParticleEmitter")
 		goldBurst.Name = "SecretRecipeGoldBurst"

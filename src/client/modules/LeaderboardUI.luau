@@ -103,10 +103,34 @@ function LeaderboardUI.Init(ctx: LeaderboardUIContext)
 	CloseButton.Name = "CloseButton"
 	CloseButton.AnchorPoint = Vector2.new(1, 0)
 	CloseButton.Position = UDim2.new(1, -14, 0, 12)
-	CloseButton.Size = UDim2.fromOffset(36, 36)
+	CloseButton.Size = UDim2.fromOffset(40, 40)
 	CloseButton.ZIndex = 37
 	CloseButton.Parent = Panel
 	PetSimMenuTheme.ApplyCloseButton(CloseButton, false)
+
+	local WorkspaceSvc = game:GetService("Workspace")
+	local function applyResponsiveLeaderboardLayout()
+		local cam = WorkspaceSvc.CurrentCamera
+		local vpY = if cam and cam.ViewportSize.Y > 0 then cam.ViewportSize.Y else ScreenGui.AbsoluteSize.Y
+		local isUltraCompact = vpY > 0 and vpY < 390
+		local isCompact = vpY > 0 and vpY < 450
+		local isLargeDesktop = vpY >= 1300
+		if isLargeDesktop then
+			panelConstraint.MaxSize = Vector2.new(920, 660)
+		elseif isCompact then
+			panelConstraint.MaxSize = Vector2.new(700, 340)
+		else
+			panelConstraint.MaxSize = Vector2.new(700, 500)
+		end
+		local closeSz = if isUltraCompact then 36 elseif isCompact then 44 else 40
+		CloseButton.Size = UDim2.fromOffset(closeSz, closeSz)
+	end
+	applyResponsiveLeaderboardLayout()
+	uiTrove:Connect(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"), applyResponsiveLeaderboardLayout)
+	local camInitLb = WorkspaceSvc.CurrentCamera
+	if camInitLb then
+		uiTrove:Connect(camInitLb:GetPropertyChangedSignal("ViewportSize"), applyResponsiveLeaderboardLayout)
+	end
 
 	local BodyContent = Instance.new("Frame")
 	BodyContent.Name = "Content"

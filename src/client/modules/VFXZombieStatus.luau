@@ -22,6 +22,16 @@ local VFXAssets = (require :: any)(SharedFolder:WaitForChild("VFXAssets"))
 local VFXConfig = (require :: any)(SharedFolder:WaitForChild("VFXConfig"))
 local AudioManager = (require :: any)(script.Parent:WaitForChild("AudioManager"))
 local VFXCore = (require :: any)(script.Parent:WaitForChild("VFXCore"))
+local ClientUIStore: any = nil
+do
+	local storeMod = script.Parent:FindFirstChild("ClientUIStore")
+	if storeMod and storeMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, storeMod)
+		if ok then
+			ClientUIStore = loaded
+		end
+	end
+end
 
 type ZombieFlashTarget = VFXCore.ZombieFlashTarget
 type ZombieFlashState = VFXCore.ZombieFlashState
@@ -268,7 +278,14 @@ function VFXZombieStatus.playBossArrival3D(bossModel: Model, spawnPos: Vector3)
 
 	local shakeMult = tonumber(profile.bossShakeMult) or 0
 	if profile.mode ~= "A" and shakeMult > 0 then
-		VFXCore.triggerCameraMicroShake(spawnPos, 0.22, 0.38 * shakeMult)
+		if type(VFXCore.TriggerPresetShake) == "function" then
+			VFXCore.TriggerPresetShake("BossArrival")
+		else
+			VFXCore.triggerCameraMicroShake(spawnPos, 0.22, 0.38 * shakeMult)
+		end
+		if ClientUIStore and type(ClientUIStore.SetLastShakePreset) == "function" then
+			ClientUIStore.SetLastShakePreset("BossArrival")
+		end
 	end
 end
 
@@ -430,7 +447,14 @@ function VFXZombieStatus.playZombieDeathFX(worldPos: Vector3, zombieType: string
 		)
 		local shakeMult = tonumber(profile.bossShakeMult) or 0
 		if shakeMult > 0 then
-			VFXCore.triggerCameraMicroShake(worldPos, 0.22, 0.34 * shakeMult)
+			if type(VFXCore.TriggerPresetShake) == "function" then
+				VFXCore.TriggerPresetShake("Explosion")
+			else
+				VFXCore.triggerCameraMicroShake(worldPos, 0.22, 0.34 * shakeMult)
+			end
+			if ClientUIStore and type(ClientUIStore.SetLastShakePreset) == "function" then
+				ClientUIStore.SetLastShakePreset("Explosion")
+			end
 		end
 		local _, att = VFXCore.createVFXAnchor("VFXBossDeath", worldPos, 0.60)
 		local wave = Instance.new("ParticleEmitter")
@@ -565,7 +589,14 @@ function VFXZombieStatus.playBossShockwaveAndStun(bossPos: Vector3, targetPos: V
 
 	local shakeMult = tonumber(profile.bossShakeMult) or 0
 	if shakeMult > 0 then
-		VFXCore.triggerCameraMicroShake(bossPos, 0.22, 0.40 * shakeMult)
+		if type(VFXCore.TriggerPresetShake) == "function" then
+			VFXCore.TriggerPresetShake("BossStomp")
+		else
+			VFXCore.triggerCameraMicroShake(bossPos, 0.22, 0.40 * shakeMult)
+		end
+		if ClientUIStore and type(ClientUIStore.SetLastShakePreset) == "function" then
+			ClientUIStore.SetLastShakePreset("BossStomp")
+		end
 	end
 
 	local peakAlpha = tonumber(profile.bossVignettePeakAlpha) or 0

@@ -598,7 +598,14 @@ def audit_packages_integration(findings: list[Finding]) -> str:
         ("GardenClient.client.luau", SRC_CLIENT / "GardenClient.client.luau", ["ClientUIStore", "VideComboHud", "DevInspectorUI", "AnimateModalOpen"]),
         ("GameOverUI.luau", MODULES_DIR / "GameOverUI.luau", ["AnimateModalOpen", "SpringStop"]),
         ("MachineUIDonorPopover.luau", MODULES_DIR / "MachineUIDonorPopover.luau", ["AnimatePopoverOpen", "SpringStop"]),
-        ("VisualFXController.luau", MODULES_DIR / "VisualFXController.luau", ["SpringTarget"]),
+        ("VisualFXController.luau", MODULES_DIR / "VisualFXController.luau", ["SpringTarget", "BannerAnimScale"]),
+        ("MachineUI.luau", MODULES_DIR / "MachineUI.luau", ["SpringTarget", "IsReducedMotion", "TriggerPresetShake"]),
+        ("BossUI.luau", MODULES_DIR / "BossUI.luau", ["PetSimMenuTheme", "AnimateModalOpen", "SpringTarget", "vpY >= 1300"]),
+        ("LeaderboardUI.luau", MODULES_DIR / "LeaderboardUI.luau", ["vpY >= 1300"]),
+        ("SettingsUI.luau", MODULES_DIR / "SettingsUI.luau", ["vpY >= 1300"]),
+        ("WavePreviewUI.luau", MODULES_DIR / "WavePreviewUI.luau", ["AnimatePopoverOpen", "vpY >= 1300"]),
+        ("ShopUI.luau", MODULES_DIR / "ShopUI.luau", ["Timer", "enableHover"]),
+        ("VFXManager.luau", MODULES_DIR / "VFXManager.luau", ["TriggerCombo"]),
     ]
     for label, path, tokens in wiring_checks:
         if not path.exists():

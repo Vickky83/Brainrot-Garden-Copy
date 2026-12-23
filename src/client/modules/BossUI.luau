@@ -23,6 +23,25 @@ local Workspace = game:GetService("Workspace")
 local SharedFolder = ReplicatedStorage:WaitForChild("Shared")
 local Trove = (require :: any)(SharedFolder:WaitForChild("Trove"))
 local AudioManager = (require :: any)(script.Parent:WaitForChild("AudioManager"))
+local PetSimMenuTheme = (require :: any)(script.Parent:WaitForChild("PetSimMenuTheme"))
+local VFXCore: any = nil
+local ClientUIStore: any = nil
+do
+	local vfxMod = script.Parent:FindFirstChild("VFXCore")
+	if vfxMod and vfxMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, vfxMod)
+		if ok then
+			VFXCore = loaded
+		end
+	end
+	local storeMod = script.Parent:FindFirstChild("ClientUIStore")
+	if storeMod and storeMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, storeMod)
+		if ok then
+			ClientUIStore = loaded
+		end
+	end
+end
 
 export type BossUIContext = {
 	ScreenGui: ScreenGui,
@@ -38,12 +57,12 @@ export type BossUIContext = {
 
 local BossUI = {}
 
-local ELEMENT_ICONS: { [string]: string } = {
-	Feu = "🔥",
-	Gel = "❄️",
-	Acide = "🧪",
-	Brainrot = "🌀",
-	Neutre = "🌿",
+local ELEMENT_TAGS: { [string]: string } = {
+	Feu = "[Feu]",
+	Gel = "[Gel]",
+	Acide = "[Acide]",
+	Brainrot = "[Brainrot]",
+	Neutre = "[Neutre]",
 }
 
 function BossUI.Init(ctx: BossUIContext)
@@ -95,7 +114,7 @@ function BossUI.Init(ctx: BossUIContext)
 	BossTitleLabel.TextXAlignment = Enum.TextXAlignment.Left
 	BossTitleLabel.TextTruncate = Enum.TextTruncate.None
 	BossTitleLabel.TextColor3 = COLORS.AccentGold
-	BossTitleLabel.Text = "👑 Méga-Zombie Boss"
+	BossTitleLabel.Text = "BOSS • Méga-Zombie"
 	BossTitleLabel.ZIndex = 19
 	BossTitleLabel.Parent = BossBarFrame
 
@@ -172,7 +191,7 @@ function BossUI.Init(ctx: BossUIContext)
 		end
 		local hp = math.max(0, tonumber(lastBossData.hp) or 0)
 		local maxHp = math.max(1, tonumber(lastBossData.maxHp) or 1)
-		local rawName = tostring(lastBossData.name or "👑 Méga-Zombie Boss")
+		local rawName = tostring(lastBossData.name or "BOSS • Méga-Zombie")
 		local rawMut = if type(lastBossData.mutations) == "string" then lastBossData.mutations else ""
 
 		local mutSuffix = ""
@@ -287,6 +306,12 @@ function BossUI.Init(ctx: BossUIContext)
 				Players.LocalPlayer:SetAttribute("__LastBossArrivalAt", os.clock())
 			end
 			AudioManager.PlayWorldEvent("BossArrival", {})
+			if VFXCore and type(VFXCore.TriggerPresetShake) == "function" then
+				VFXCore.TriggerPresetShake("BossArrival")
+			end
+			if ClientUIStore and type(ClientUIStore.SetLastShakePreset) == "function" then
+				ClientUIStore.SetLastShakePreset("BossArrival")
+			end
 		end
 		local hp = math.max(0, tonumber(data.hp) or 0)
 		local maxHp = math.max(1, tonumber(data.maxHp) or 1)
@@ -298,70 +323,115 @@ function BossUI.Init(ctx: BossUIContext)
 		formatBossBarTexts(isCompact)
 		BossBarFrame.Visible = true
 
-		TweenService:Create(BossHpFill, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Size = UDim2.fromScale(ratio, 1),
-		}):Play()
+		local targetSize = UDim2.fromScale(ratio, 1)
+		if type(PetSimMenuTheme.IsReducedMotion) == "function" and PetSimMenuTheme.IsReducedMotion() then
+			if type(PetSimMenuTheme.SpringStop) == "function" then
+				PetSimMenuTheme.SpringStop(BossHpFill, "Size")
+			end
+			BossHpFill.Size = targetSize
+		elseif type(PetSimMenuTheme.SpringTarget) == "function" then
+			PetSimMenuTheme.SpringTarget(BossHpFill, 0.85, 7.5, { Size = targetSize })
+		else
+			TweenService:Create(BossHpFill, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = targetSize,
+			}):Play()
+		end
 	end
 
 	-- ========================================================================
-	-- 2) Fenêtre Coffre de Boss « 1 graine parmi 3 » (`BossChestPanel`)
+	-- 2) Fenêtre Coffre de Boss « 1 graine parmi 3 » (`BossChestPanel` — Pet Sim 99 + spr)
 	-- ========================================================================
+	local ThemePalette = PetSimMenuTheme.GetPalette()
+
 	local BossChestPanel = Instance.new("Frame")
 	BossChestPanel.Name = "BossChestPanel"
 	BossChestPanel.AnchorPoint = Vector2.new(0.5, 0.5)
 	BossChestPanel.Position = UDim2.fromScale(0.5, 0.5)
-	BossChestPanel.Size = UDim2.fromScale(0.76, 0.62)
-	BossChestPanel.BackgroundColor3 = COLORS.PanelBg
-	BossChestPanel.BackgroundTransparency = 0.04
+	BossChestPanel.Size = UDim2.fromScale(0.78, 0.66)
+	BossChestPanel.BackgroundColor3 = ThemePalette.WindowTop
+	BossChestPanel.BackgroundTransparency = 0
+	BossChestPanel.ClipsDescendants = false
 	BossChestPanel.Visible = false
 	BossChestPanel.ZIndex = 45
 	BossChestPanel.Parent = ScreenGui
-	UIHelpers.addCorner(BossChestPanel, 18)
-	UIHelpers.addStroke(BossChestPanel, COLORS.AccentGold, 2.5)
-	local chestPadding = UIHelpers.addPadding(BossChestPanel, 14, 16, 14, 16)
+	PetSimMenuTheme.ApplyPanelFrame(BossChestPanel, { isCompact = false })
+
+	local BossChestAnimScale = Instance.new("UIScale")
+	BossChestAnimScale.Name = "BossChestAnimScale"
+	BossChestAnimScale.Scale = 1
+	BossChestAnimScale.Parent = BossChestPanel
+	uiTrove:Add(function()
+		if type(PetSimMenuTheme.SpringStop) == "function" then
+			PetSimMenuTheme.SpringStop(BossChestAnimScale, "Scale")
+		end
+	end)
 
 	local chestConstraint = Instance.new("UISizeConstraint")
 	chestConstraint.MinSize = Vector2.new(440, 310)
-	chestConstraint.MaxSize = Vector2.new(800, 420)
+	chestConstraint.MaxSize = Vector2.new(840, 440)
 	chestConstraint.Parent = BossChestPanel
+
+	local ChestHeaderRibbon = Instance.new("Frame")
+	ChestHeaderRibbon.Name = "ChestHeaderRibbon"
+	ChestHeaderRibbon.AnchorPoint = Vector2.new(0.5, 0)
+	ChestHeaderRibbon.Position = UDim2.new(0.5, 0, 0, -8)
+	ChestHeaderRibbon.Size = UDim2.new(0.66, 0, 0, 46)
+	ChestHeaderRibbon.ZIndex = 48
+	ChestHeaderRibbon.Parent = BossChestPanel
+
+	local chestHeaderRibbonConstraint = Instance.new("UISizeConstraint")
+	chestHeaderRibbonConstraint.MinSize = Vector2.new(240, 36)
+	chestHeaderRibbonConstraint.MaxSize = Vector2.new(520, 50)
+	chestHeaderRibbonConstraint.Parent = ChestHeaderRibbon
 
 	local ChestHeader = Instance.new("TextLabel")
 	ChestHeader.Name = "ChestHeader"
 	ChestHeader.BackgroundTransparency = 1
-	ChestHeader.Size = UDim2.new(1, 0, 0, 30)
+	ChestHeader.AnchorPoint = Vector2.new(0.5, 0.5)
+	ChestHeader.Position = UDim2.fromScale(0.5, 0.5)
+	ChestHeader.Size = UDim2.fromScale(0.92, 0.72)
 	ChestHeader.Font = Enum.Font.GothamBlack
 	ChestHeader.TextScaled = true
-	ChestHeader.TextSize = 20
-	ChestHeader.TextColor3 = COLORS.AccentGold
-	ChestHeader.Text = "👑 COFFRE DE BOSS — Choisis 1 Graine parmi 3"
-	ChestHeader.ZIndex = 46
-	ChestHeader.Parent = BossChestPanel
+	ChestHeader.TextColor3 = ThemePalette.TextWhite
+	ChestHeader.Text = "COFFRE DE BOSS — 1 Graine parmi 3"
+	ChestHeader.ZIndex = 49
+	ChestHeader.Parent = ChestHeaderRibbon
 
-	local chestHeaderConstraint = Instance.new("UITextSizeConstraint")
-	chestHeaderConstraint.MinTextSize = 11
-	chestHeaderConstraint.MaxTextSize = 20
-	chestHeaderConstraint.Parent = ChestHeader
+	PetSimMenuTheme.ApplyHeaderRibbon(ChestHeaderRibbon, ChestHeader, "Gold", {
+		attachLeaves = true,
+		isCompact = false,
+		minTextSize = 11,
+		maxTextSize = 21,
+	})
 
 	local ChestSub = Instance.new("TextLabel")
 	ChestSub.Name = "ChestSub"
 	ChestSub.BackgroundTransparency = 1
-	ChestSub.Position = UDim2.fromOffset(0, 30)
-	ChestSub.Size = UDim2.new(1, 0, 0, 18)
-	ChestSub.Font = Enum.Font.GothamMedium
-	ChestSub.TextSize = 12
+	ChestSub.Position = UDim2.fromOffset(18, 44)
+	ChestSub.Size = UDim2.new(1, -36, 0, 20)
+	ChestSub.Font = Enum.Font.GothamBold
+	ChestSub.TextSize = 13
 	ChestSub.TextTruncate = Enum.TextTruncate.AtEnd
-	ChestSub.TextColor3 = COLORS.TextMuted
+	ChestSub.TextColor3 = ThemePalette.TextBody
 	ChestSub.Text = "Sélectionne ta récompense génétique pour continuer."
 	ChestSub.ZIndex = 46
 	ChestSub.Parent = BossChestPanel
 
+	local CardsTray = Instance.new("Frame")
+	CardsTray.Name = "CardsTray"
+	CardsTray.Position = UDim2.fromOffset(16, 68)
+	CardsTray.Size = UDim2.new(1, -32, 1, -84)
+	CardsTray.ZIndex = 46
+	CardsTray.Parent = BossChestPanel
+	PetSimMenuTheme.ApplyInsetTray(CardsTray, { cornerRadius = 14, strokeThickness = 2.0 })
+
 	local CardsRow = Instance.new("Frame")
 	CardsRow.Name = "CardsRow"
 	CardsRow.BackgroundTransparency = 1
-	CardsRow.Position = UDim2.fromOffset(0, 54)
-	CardsRow.Size = UDim2.new(1, 0, 1, -56)
-	CardsRow.ZIndex = 46
-	CardsRow.Parent = BossChestPanel
+	CardsRow.Size = UDim2.fromScale(1, 1)
+	CardsRow.ZIndex = 47
+	CardsRow.Parent = CardsTray
+	local cardsTrayPadding = UIHelpers.addPadding(CardsRow, 10, 10, 10, 10)
 
 	local CardsLayout = Instance.new("UIListLayout")
 	CardsLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -372,40 +442,69 @@ function BossUI.Init(ctx: BossUIContext)
 	CardsLayout.Parent = CardsRow
 
 	local isCompactChest = false
+	local lastChestCompact: boolean? = nil
 	local function updateResponsiveChestLayout()
 		local cam = Workspace.CurrentCamera
 		local vpY = if cam and cam.ViewportSize.Y > 0 then cam.ViewportSize.Y else ScreenGui.AbsoluteSize.Y
 		local guiH = ScreenGui.AbsoluteSize.Y
 		isCompactChest = (vpY > 0 and vpY < 450) or (guiH > 0 and guiH <= 320)
+		local isLargeDesktop = vpY >= 1300
+
+		if lastChestCompact ~= isCompactChest then
+			lastChestCompact = isCompactChest
+			PetSimMenuTheme.ApplyPanelFrame(BossChestPanel, { isCompact = isCompactChest })
+			PetSimMenuTheme.ApplyHeaderRibbon(ChestHeaderRibbon, ChestHeader, "Gold", {
+				attachLeaves = not isCompactChest,
+				isCompact = isCompactChest,
+				minTextSize = 11,
+				maxTextSize = if isCompactChest then 16 else 22,
+			})
+		end
+
 		if isCompactChest then
 			BossChestPanel.Size = UDim2.fromScale(0.94, 0.92)
 			chestConstraint.MinSize = Vector2.new(310, 248)
 			chestConstraint.MaxSize = Vector2.new(760, 330)
-			chestPadding.PaddingTop = UDim.new(0, 8)
-			chestPadding.PaddingBottom = UDim.new(0, 8)
-			chestPadding.PaddingLeft = UDim.new(0, 10)
-			chestPadding.PaddingRight = UDim.new(0, 10)
-			ChestHeader.Size = UDim2.new(1, 0, 0, 24)
-			ChestSub.Position = UDim2.fromOffset(0, 24)
-			ChestSub.Size = UDim2.new(1, 0, 0, 16)
+			ChestHeaderRibbon.Size = UDim2.new(0.68, 0, 0, 34)
+			ChestSub.Position = UDim2.fromOffset(12, 30)
+			ChestSub.Size = UDim2.new(1, -24, 0, 16)
 			ChestSub.TextSize = 11
-			CardsRow.Position = UDim2.fromOffset(0, 44)
-			CardsRow.Size = UDim2.new(1, 0, 1, -46)
+			CardsTray.Position = UDim2.fromOffset(10, 48)
+			CardsTray.Size = UDim2.new(1, -20, 1, -58)
+			cardsTrayPadding.PaddingTop = UDim.new(0, 7)
+			cardsTrayPadding.PaddingBottom = UDim.new(0, 7)
+			cardsTrayPadding.PaddingLeft = UDim.new(0, 7)
+			cardsTrayPadding.PaddingRight = UDim.new(0, 7)
 			CardsLayout.Padding = UDim.new(0, 8)
+		elseif isLargeDesktop then
+			BossChestPanel.Size = UDim2.fromScale(0.76, 0.64)
+			chestConstraint.MinSize = Vector2.new(520, 360)
+			chestConstraint.MaxSize = Vector2.new(1040, 540)
+			ChestHeaderRibbon.Size = UDim2.new(0.60, 0, 0, 50)
+			ChestSub.Position = UDim2.fromOffset(22, 48)
+			ChestSub.Size = UDim2.new(1, -44, 0, 22)
+			ChestSub.TextSize = 14
+			CardsTray.Position = UDim2.fromOffset(18, 74)
+			CardsTray.Size = UDim2.new(1, -36, 1, -92)
+			cardsTrayPadding.PaddingTop = UDim.new(0, 12)
+			cardsTrayPadding.PaddingBottom = UDim.new(0, 12)
+			cardsTrayPadding.PaddingLeft = UDim.new(0, 12)
+			cardsTrayPadding.PaddingRight = UDim.new(0, 12)
+			CardsLayout.Padding = UDim.new(0, 14)
 		else
-			BossChestPanel.Size = UDim2.fromScale(0.76, 0.62)
+			BossChestPanel.Size = UDim2.fromScale(0.78, 0.66)
 			chestConstraint.MinSize = Vector2.new(440, 310)
-			chestConstraint.MaxSize = Vector2.new(800, 420)
-			chestPadding.PaddingTop = UDim.new(0, 14)
-			chestPadding.PaddingBottom = UDim.new(0, 14)
-			chestPadding.PaddingLeft = UDim.new(0, 16)
-			chestPadding.PaddingRight = UDim.new(0, 16)
-			ChestHeader.Size = UDim2.new(1, 0, 0, 30)
-			ChestSub.Position = UDim2.fromOffset(0, 30)
-			ChestSub.Size = UDim2.new(1, 0, 0, 18)
-			ChestSub.TextSize = 12
-			CardsRow.Position = UDim2.fromOffset(0, 54)
-			CardsRow.Size = UDim2.new(1, 0, 1, -56)
+			chestConstraint.MaxSize = Vector2.new(840, 440)
+			ChestHeaderRibbon.Size = UDim2.new(0.64, 0, 0, 46)
+			ChestSub.Position = UDim2.fromOffset(18, 44)
+			ChestSub.Size = UDim2.new(1, -36, 0, 20)
+			ChestSub.TextSize = 13
+			CardsTray.Position = UDim2.fromOffset(16, 68)
+			CardsTray.Size = UDim2.new(1, -32, 1, -84)
+			cardsTrayPadding.PaddingTop = UDim.new(0, 10)
+			cardsTrayPadding.PaddingBottom = UDim.new(0, 10)
+			cardsTrayPadding.PaddingLeft = UDim.new(0, 10)
+			cardsTrayPadding.PaddingRight = UDim.new(0, 10)
 			CardsLayout.Padding = UDim.new(0, 12)
 		end
 	end
@@ -430,6 +529,10 @@ function BossUI.Init(ctx: BossUIContext)
 	local function refreshBossChest(chestData: any)
 		local wasVisible = BossChestPanel.Visible
 		if typeof(chestData) ~= "table" or type(chestData.choices) ~= "table" or #chestData.choices == 0 then
+			if type(PetSimMenuTheme.SpringStop) == "function" then
+				PetSimMenuTheme.SpringStop(BossChestAnimScale, "Scale")
+			end
+			BossChestAnimScale.Scale = 1
 			BossChestPanel.Visible = false
 			renderedChestKey = ""
 			clearCards()
@@ -449,30 +552,40 @@ function BossUI.Init(ctx: BossUIContext)
 
 		local remCount = tonumber(chestData.remainingCount) or 1
 		local queueSuffix = if remCount > 1 then string.format(" (%d en attente)", remCount) else ""
-		ChestHeader.Text = string.format("👑 COFFRE VAGUE %d — Choisis 1 Graine parmi 3%s", waveNum, queueSuffix)
+		ChestHeader.Text = string.format("COFFRE VAGUE %d — 1 Graine parmi 3%s", waveNum, queueSuffix)
 
 		for idx, ch in ipairs(chestData.choices) do
 			local rarity = tostring(ch.rarity or "Rare")
 			local rarityColor = (GameConfig.SHOP_RARITY_COLORS and GameConfig.SHOP_RARITY_COLORS[rarity])
-				or COLORS.AccentBlue
+				or ThemePalette.CyanText
 			local catId = tostring(ch.category or "BrainrotCore")
 			local catMeta = GameConfig.CATEGORY_META and GameConfig.CATEGORY_META[catId]
-			local catColor = if catMeta and catMeta.color then catMeta.color else COLORS.AccentPurple
+			local catColor = if catMeta and catMeta.color then catMeta.color else ThemePalette.PurpleText
 			local catLabel = tostring(ch.categoryLabel or (catMeta and catMeta.label) or catId)
 
 			local card = Instance.new("Frame")
 			card.Name = "ChoiceCard_" .. tostring(idx)
 			card.LayoutOrder = idx
 			card.Size = UDim2.new(0.32, -4, 1, 0)
-			card.BackgroundColor3 = COLORS.PanelBgAlt
-			card.ZIndex = 47
+			card.ZIndex = 48
 			card.Parent = CardsRow
-			UIHelpers.addCorner(card, 14)
-			UIHelpers.addStroke(card, rarityColor, 2)
+			PetSimMenuTheme.ApplyCardStyle(card, {
+				rarity = rarity,
+				isMythic = rarity == "Mythique",
+				showSparkles = rarity == "Mythique",
+				cornerRadius = 10,
+				enableHover = true,
+			})
 			local cardPad = if isCompactChest then 7 else 10
-			UIHelpers.addPadding(card, cardPad, cardPad, cardPad, cardPad)
+			local cardContent = Instance.new("Frame")
+			cardContent.Name = "CardContent"
+			cardContent.BackgroundTransparency = 1
+			cardContent.Size = UDim2.fromScale(1, 1)
+			cardContent.ZIndex = 49
+			cardContent.Parent = card
+			UIHelpers.addPadding(cardContent, cardPad, cardPad, cardPad, cardPad)
 
-			local btnHeight = if isCompactChest then 30 else 36
+			local btnHeight = if isCompactChest then 34 else 40
 
 			-- Zone info défilante au-dessus du bouton ClaimBtn pour zéro chevauchement même sur 800×360
 			local infoScroll = Instance.new("ScrollingFrame")
@@ -481,15 +594,15 @@ function BossUI.Init(ctx: BossUIContext)
 			infoScroll.BorderSizePixel = 0
 			infoScroll.Size = UDim2.new(1, 0, 1, -(btnHeight + 6))
 			infoScroll.ScrollBarThickness = 2
-			infoScroll.ScrollBarImageColor3 = COLORS.Border
+			infoScroll.ScrollBarImageColor3 = ThemePalette.InsetBorder
 			infoScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 			infoScroll.CanvasSize = UDim2.fromOffset(0, 0)
-			infoScroll.ZIndex = 48
-			infoScroll.Parent = card
+			infoScroll.ZIndex = 50
+			infoScroll.Parent = cardContent
 
 			local infoLayout = Instance.new("UIListLayout")
 			infoLayout.SortOrder = Enum.SortOrder.LayoutOrder
-			infoLayout.Padding = UDim.new(0, if isCompactChest then 3 else 5)
+			infoLayout.Padding = UDim.new(0, if isCompactChest then 4 else 6)
 			infoLayout.Parent = infoScroll
 
 			local badgesRow = Instance.new("Frame")
@@ -497,18 +610,18 @@ function BossUI.Init(ctx: BossUIContext)
 			badgesRow.LayoutOrder = 1
 			badgesRow.BackgroundTransparency = 1
 			badgesRow.Size = UDim2.new(1, 0, 0, if isCompactChest then 18 else 22)
-			badgesRow.ZIndex = 48
+			badgesRow.ZIndex = 50
 			badgesRow.Parent = infoScroll
 
 			local rarityBadge = Instance.new("TextLabel")
-			rarityBadge.Size = UDim2.fromScale(0.46, 1)
+			rarityBadge.Size = UDim2.fromScale(0.47, 1)
 			rarityBadge.BackgroundColor3 = rarityColor
 			rarityBadge.Font = Enum.Font.GothamBlack
 			rarityBadge.TextSize = if isCompactChest then 9 else 11
 			rarityBadge.TextTruncate = Enum.TextTruncate.AtEnd
 			rarityBadge.TextColor3 = Color3.new(1, 1, 1)
 			rarityBadge.Text = string.upper(rarity)
-			rarityBadge.ZIndex = 49
+			rarityBadge.ZIndex = 51
 			rarityBadge.Parent = badgesRow
 			UIHelpers.addCorner(rarityBadge, 6)
 
@@ -521,7 +634,7 @@ function BossUI.Init(ctx: BossUIContext)
 			catBadge.TextColor3 = Color3.new(1, 1, 1)
 			catBadge.Text = catLabel
 			catBadge.TextTruncate = Enum.TextTruncate.AtEnd
-			catBadge.ZIndex = 49
+			catBadge.ZIndex = 51
 			catBadge.Parent = badgesRow
 			UIHelpers.addCorner(catBadge, 6)
 
@@ -532,17 +645,17 @@ function BossUI.Init(ctx: BossUIContext)
 			nameLabel.Size = UDim2.fromScale(1, 0)
 			nameLabel.AutomaticSize = Enum.AutomaticSize.Y
 			nameLabel.Font = Enum.Font.GothamBlack
-			nameLabel.TextSize = if isCompactChest then 12 else 14
+			nameLabel.TextSize = if isCompactChest then 12 else 15
 			nameLabel.TextWrapped = true
-			nameLabel.TextColor3 = COLORS.TextPrimary
+			nameLabel.TextColor3 = ThemePalette.TextDark
 			nameLabel.Text = tostring(ch.displayName or "Graine")
-			nameLabel.ZIndex = 48
+			nameLabel.ZIndex = 50
 			nameLabel.Parent = infoScroll
 
 			local elemStr = tostring(ch.element or "Neutre")
-			local elemIcon = ELEMENT_ICONS[elemStr] or "🌿"
+			local elemTag = ELEMENT_TAGS[elemStr] or "[Neutre]"
 			local traitStr = tostring(ch.trait or "Aucun")
-			local traitLine = if traitStr ~= "" and traitStr ~= "Aucun" then (" • ✨ " .. traitStr) else ""
+			local traitLine = if traitStr ~= "" and traitStr ~= "Aucun" then (" • " .. traitStr) else ""
 
 			local elemLabel = Instance.new("TextLabel")
 			elemLabel.Name = "ElemLabel"
@@ -552,10 +665,10 @@ function BossUI.Init(ctx: BossUIContext)
 			elemLabel.AutomaticSize = Enum.AutomaticSize.Y
 			elemLabel.Font = Enum.Font.GothamBold
 			elemLabel.TextSize = if isCompactChest then 10 else 12
-			elemLabel.TextColor3 = COLORS.AccentBlue
-			elemLabel.Text = string.format("%s %s%s", elemIcon, elemStr, traitLine)
+			elemLabel.TextColor3 = ThemePalette.CyanText
+			elemLabel.Text = string.format("%s %s%s", elemTag, elemStr, traitLine)
 			elemLabel.TextWrapped = true
-			elemLabel.ZIndex = 48
+			elemLabel.ZIndex = 50
 			elemLabel.Parent = infoScroll
 
 			local genes = if type(ch.genes) == "table" then ch.genes else {}
@@ -568,15 +681,15 @@ function BossUI.Init(ctx: BossUIContext)
 			genesLabel.Font = Enum.Font.GothamMedium
 			genesLabel.TextSize = if isCompactChest then 10 else 11
 			genesLabel.TextWrapped = true
-			genesLabel.TextColor3 = COLORS.TextMuted
+			genesLabel.TextColor3 = ThemePalette.TextBody
 			genesLabel.Text = string.format(
-				"🧬 Dég Nv.%d • Cad Nv.%d • Vit Nv.%d • Rdt Nv.%d",
+				"ADN : Dég Nv.%d • Cad Nv.%d • Vit Nv.%d • Rdt Nv.%d",
 				tonumber(genes.Degats) or 1,
 				tonumber(genes.Cadence) or 1,
 				tonumber(genes.Vitalite) or 1,
 				tonumber(genes.Rendement) or 1
 			)
-			genesLabel.ZIndex = 48
+			genesLabel.ZIndex = 50
 			genesLabel.Parent = infoScroll
 
 			local statsLabel = Instance.new("TextLabel")
@@ -588,9 +701,9 @@ function BossUI.Init(ctx: BossUIContext)
 			statsLabel.Font = Enum.Font.GothamBold
 			statsLabel.TextSize = if isCompactChest then 10 else 11
 			statsLabel.TextWrapped = true
-			statsLabel.TextColor3 = COLORS.AccentLime
+			statsLabel.TextColor3 = ThemePalette.GreenText
 			statsLabel.Text = tostring(ch.statsSummary or "")
-			statsLabel.ZIndex = 48
+			statsLabel.ZIndex = 50
 			statsLabel.Parent = infoScroll
 
 			local claimBtn = Instance.new("TextButton")
@@ -598,15 +711,17 @@ function BossUI.Init(ctx: BossUIContext)
 			claimBtn.AnchorPoint = Vector2.new(0.5, 1)
 			claimBtn.Position = UDim2.fromScale(0.5, 1)
 			claimBtn.Size = UDim2.new(1, 0, 0, btnHeight)
-			claimBtn.BackgroundColor3 = COLORS.AccentGreen
 			claimBtn.Font = Enum.Font.GothamBlack
-			claimBtn.TextSize = if isCompactChest then 12 else 14
-			claimBtn.TextColor3 = Color3.new(1, 1, 1)
-			claimBtn.Text = "✨ Choisir"
-			claimBtn.ZIndex = 49
-			claimBtn.Parent = card
-			UIHelpers.addCorner(claimBtn, 10)
-			UIHelpers.addStroke(claimBtn, Color3.new(1, 1, 1), 1.2, 0.7)
+			claimBtn.Text = "Choisir"
+			claimBtn.ZIndex = 51
+			claimBtn.Parent = cardContent
+			PetSimMenuTheme.ApplyChunkyButton(claimBtn, "Green", {
+				text = "Choisir",
+				cornerRadius = 10,
+				enableBounce = true,
+				minTextSize = 11,
+				maxTextSize = if isCompactChest then 13 else 15,
+			})
 
 			local choiceIdx = tonumber(ch.index) or idx
 			claimBtn.MouseButton1Click:Connect(function()
@@ -626,8 +741,13 @@ function BossUI.Init(ctx: BossUIContext)
 			ctx.CloseAllPanels()
 		end
 		BossChestPanel.Visible = true
-		if not wasVisible and ctx.OnChestVisibilityChanged then
-			ctx.OnChestVisibilityChanged()
+		if not wasVisible then
+			if type(PetSimMenuTheme.AnimateModalOpen) == "function" then
+				PetSimMenuTheme.AnimateModalOpen(BossChestAnimScale)
+			end
+			if ctx.OnChestVisibilityChanged then
+				ctx.OnChestVisibilityChanged()
+			end
 		end
 	end
 

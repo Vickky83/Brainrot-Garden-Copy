@@ -38,6 +38,17 @@ local Trove: any = (require :: any)(SharedFolder:WaitForChild("Trove"))
 local DefaultSkinHelper: any = (require :: any)(script.Parent:WaitForChild("UISkinHelper"))
 local PetSimMenuTheme = (require :: any)(script.Parent:WaitForChild("PetSimMenuTheme"))
 local AudioManager: any = (require :: any)(script.Parent:WaitForChild("AudioManager"))
+local TimerPkg: any = nil
+do
+	local pkgs = SharedFolder:FindFirstChild("Packages")
+	local timerMod = if pkgs then pkgs:FindFirstChild("Timer") else nil
+	if timerMod and timerMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, timerMod)
+		if ok then
+			TimerPkg = loaded
+		end
+	end
+end
 
 export type ShopUIContext = {
 	ScreenGui: ScreenGui,
@@ -730,6 +741,7 @@ function ShopUI.Init(ctx: ShopUIContext)
 		accentColor = Palette.SkyPillBorder,
 		cornerRadius = 12,
 		strokeThickness = 2.4,
+		enableHover = true,
 	})
 
 	local ParcelContent = Instance.new("Frame")
@@ -828,6 +840,7 @@ function ShopUI.Init(ctx: ShopUIContext)
 		rarity = "Rare",
 		cornerRadius = 12,
 		strokeThickness = 2.4,
+		enableHover = true,
 	})
 
 	local WateringContent = Instance.new("Frame")
@@ -908,6 +921,7 @@ function ShopUI.Init(ctx: ShopUIContext)
 		accentColor = Palette.GreenAccent,
 		cornerRadius = 12,
 		strokeThickness = 2.4,
+		enableHover = true,
 	})
 
 	local FertContent = Instance.new("Frame")
@@ -1439,6 +1453,7 @@ function ShopUI.Init(ctx: ShopUIContext)
 			isMythic = isMythic,
 			showSparkles = isMythic,
 			cornerRadius = 12,
+			enableHover = true,
 		})
 
 		-- Conteneur interne paddé (protège les étoiles/dégradés de la carte)
@@ -1646,6 +1661,7 @@ function ShopUI.Init(ctx: ShopUIContext)
 			isMythic = isMythic,
 			showSparkles = isMythic,
 			cornerRadius = 12,
+			enableHover = true,
 		})
 
 		local cardContent = Instance.new("Frame")
@@ -2211,6 +2227,7 @@ function ShopUI.Init(ctx: ShopUIContext)
 					showSparkles = isMythic,
 					accentColor = if isGoldRebirthCard and not isMythic then Palette.GoldPillBorder else nil,
 					cornerRadius = 12,
+					enableHover = true,
 				})
 				handle.portraitStroke.Color = if isGoldRebirthCard then Palette.GoldPillBorder else PORTRAIT_SKY_BORDER
 			end
@@ -2540,15 +2557,28 @@ function ShopUI.Init(ctx: ShopUIContext)
 		end
 	end)
 
-	-- Timer local de réassort (rafraîchissement toutes les 0.5 s quand l'onglet est visible)
-	trove:Add(task.spawn(function()
-		while ShopPanel.Parent do
-			task.wait(0.5)
-			if ShopPanel.Visible and activeShopTab == "Rotating" then
+	-- Timer de réassort via Packages/Timer (0.5 s quand l'onglet est visible, fallback task.spawn)
+	if TimerPkg and type(TimerPkg.new) == "function" then
+		local restockTimer = TimerPkg.new(0.5)
+		restockTimer.Tick:Connect(function()
+			if ShopPanel.Parent and ShopPanel.Visible and activeShopTab == "Rotating" then
 				updateRestockTimerText()
 			end
-		end
-	end))
+		end)
+		restockTimer:Start()
+		trove:Add(function()
+			restockTimer:Destroy()
+		end)
+	else
+		trove:Add(task.spawn(function()
+			while ShopPanel.Parent do
+				task.wait(0.5)
+				if ShopPanel.Visible and activeShopTab == "Rotating" then
+					updateRestockTimerText()
+				end
+			end
+		end))
+	end
 
 	return {
 		Panel = ShopPanel,

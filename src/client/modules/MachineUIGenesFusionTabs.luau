@@ -233,7 +233,7 @@ function MachineUIGenesFusionTabs.Build(deps: {
 		btn.AutoButtonColor = false
 		btn.ZIndex = 23
 		btn.Parent = FusionParentsRow
-		PetSimMenuTheme.ApplyCardStyle(btn, { cornerRadius = 12, strokeThickness = 2.4 })
+		PetSimMenuTheme.ApplyCardStyle(btn, { cornerRadius = 12, strokeThickness = 2.4, enableHover = true })
 		local btnContent = createPaddedContent(btn, 6, 8, 6, 8)
 
 		local portraitHost = Instance.new("Frame")

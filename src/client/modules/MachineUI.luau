@@ -47,6 +47,24 @@ local AudioManager: any = (require :: any)(ScriptModules:WaitForChild("AudioMana
 local MachineUIHelpers = (require :: any)(ScriptModules:WaitForChild("MachineUIHelpers"))
 local MachineUIGenesFusionTabs = (require :: any)(ScriptModules:WaitForChild("MachineUIGenesFusionTabs"))
 local MachineUIDonorPopover = (require :: any)(ScriptModules:WaitForChild("MachineUIDonorPopover"))
+local VFXCore: any = nil
+local ClientUIStore: any = nil
+do
+	local vfxMod = ScriptModules:FindFirstChild("VFXCore")
+	if vfxMod and vfxMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, vfxMod)
+		if ok then
+			VFXCore = loaded
+		end
+	end
+	local storeMod = ScriptModules:FindFirstChild("ClientUIStore")
+	if storeMod and storeMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, storeMod)
+		if ok then
+			ClientUIStore = loaded
+		end
+	end
+end
 
 export type ClientContext = MachineUIHelpers.ClientContext
 export type CounterSpec = MachineUIHelpers.CounterSpec
@@ -457,7 +475,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 	RenameToggleBtn.Font = Enum.Font.GothamBlack
 	RenameToggleBtn.TextScaled = true
 	RenameToggleBtn.TextColor3 = THEME.TextDark
-	RenameToggleBtn.Text = "✏️"
+	RenameToggleBtn.Text = "Nom"
 	RenameToggleBtn.ZIndex = 26
 	RenameToggleBtn.Parent = CustomSeedActionsBar
 	addTextSizeConstraint(RenameToggleBtn, 10, 14)
@@ -476,7 +494,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 	RecycleSeedBtn.Font = Enum.Font.GothamBlack
 	RecycleSeedBtn.TextScaled = true
 	RecycleSeedBtn.TextColor3 = WHITE_TEXT
-	RecycleSeedBtn.Text = "♻️ +35 $ & +1 ⚙️"
+	RecycleSeedBtn.Text = "Recycler +35 $"
 	RecycleSeedBtn.ZIndex = 26
 	RecycleSeedBtn.Parent = CustomSeedActionsBar
 	addTextSizeConstraint(RecycleSeedBtn, 7, 12)
@@ -594,7 +612,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 	ExplodeToggleBtn.Font = Enum.Font.GothamBlack
 	ExplodeToggleBtn.TextScaled = true
 	ExplodeToggleBtn.TextColor3 = THEME.TextDark
-	ExplodeToggleBtn.Text = "🧩 Éclater"
+	ExplodeToggleBtn.Text = "Éclater"
 	ExplodeToggleBtn.ZIndex = 30
 	ExplodeToggleBtn.Parent = StageHeader
 	addTextSizeConstraint(ExplodeToggleBtn, 8, 11)
@@ -768,7 +786,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 	-- Synchronise l'état visuel du bouton Vue Explosée (`🧩 Éclater` / `🧩 Assembler`)
 	local function syncExplodeButton()
 		local isExp = typeof(viewportPreview.IsExploded) == "function" and viewportPreview.IsExploded()
-		ExplodeToggleBtn.Text = if isExp then "🧩 Assembler" else "🧩 Éclater"
+		ExplodeToggleBtn.Text = if isExp then "Assembler" else "Éclater"
 		applyButtonVariant(ExplodeToggleBtn, if isExp then "Gold" else "InactiveTab", {
 			cornerRadius = 9,
 			strokeThickness = 2.2,
@@ -873,7 +891,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 	DnaVoucherLabel.Font = Enum.Font.GothamBlack
 	DnaVoucherLabel.TextScaled = true
 	DnaVoucherLabel.TextColor3 = THEME.TextDark
-	DnaVoucherLabel.Text = "🎟️ BON -50% CASH"
+	DnaVoucherLabel.Text = "BON -50% CASH"
 	DnaVoucherLabel.ZIndex = 31
 	DnaVoucherLabel.Parent = DnaVoucherBadge
 	addTextSizeConstraint(DnaVoucherLabel, 7, 11)
@@ -914,7 +932,18 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 			prev:Cancel()
 			activeTweens[scaleObj] = nil
 		end
+		if type(PetSimMenuTheme.SpringStop) == "function" then
+			PetSimMenuTheme.SpringStop(scaleObj, "Scale")
+		end
+		if type(PetSimMenuTheme.IsReducedMotion) == "function" and PetSimMenuTheme.IsReducedMotion() then
+			scaleObj.Scale = 1
+			return
+		end
 		scaleObj.Scale = startScale
+		if type(PetSimMenuTheme.SpringTarget) == "function" then
+			PetSimMenuTheme.SpringTarget(scaleObj, 0.72, 6.2, { Scale = 1 })
+			return
+		end
 		local tw = TweenService:Create(
 			scaleObj,
 			TweenInfo.new(duration, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
@@ -930,6 +959,9 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 	end
 
 	local function pulseLabBorderAndCard(isHybrid: boolean, intensity: number)
+		if type(PetSimMenuTheme.IsReducedMotion) == "function" and PetSimMenuTheme.IsReducedMotion() then
+			return
+		end
 		local pulseCol = if isHybrid then THEME.GoldAccent else THEME.GreenAccent
 		local dur = if intensity >= 1.4 then 0.48 else 0.36
 		local cardPeak = 1 + 0.045 * math.clamp(intensity, 0.25, 1.8)
@@ -990,10 +1022,19 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		MachineBorderStroke.Thickness = 0
 		MachineBorderStroke.Transparency = 1
 		MachineBorderGlow.Visible = false
+		if type(PetSimMenuTheme.SpringStop) == "function" then
+			PetSimMenuTheme.SpringStop(ViewportCardPulseScale, "Scale")
+			PetSimMenuTheme.SpringStop(GraftBtnScale, "Scale")
+		end
 		ViewportCardPulseScale.Scale = 1
+		GraftBtnScale.Scale = 1
 	end
 
 	local function flashGraftSuccess(isHybrid: boolean)
+		if type(PetSimMenuTheme.IsReducedMotion) == "function" and PetSimMenuTheme.IsReducedMotion() then
+			resetLabJuiceOverlays()
+			return
+		end
 		local profile = JuiceConfig.GetEffectiveProfile(nil, "Eleve")
 		local intensity = tonumber(profile.labSquashAndBurst) or 1.0
 
@@ -1653,7 +1694,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 			HybridRecipeHintLabel.TextColor3 = THEME.TextMuted
 			PetSimMenuTheme.ApplyCardStyle(
 				HybridRecipeHintCard,
-				{ isSelected = false, cornerRadius = 12, strokeThickness = 2.2 }
+				{ isSelected = false, cornerRadius = 12, strokeThickness = 2.2, enableHover = true }
 			)
 			return
 		end
@@ -1668,7 +1709,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		if recipe then
 			PetSimMenuTheme.ApplyCardStyle(
 				HybridRecipeHintCard,
-				{ isSelected = true, cornerRadius = 12, strokeThickness = 2.6 }
+				{ isSelected = true, cornerRadius = 12, strokeThickness = 2.6, enableHover = true }
 			)
 			local discoveredMap = if typeof(state) == "table" and typeof(state.discoveredRecipes) == "table"
 				then state.discoveredRecipes
@@ -1683,7 +1724,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		else
 			PetSimMenuTheme.ApplyCardStyle(
 				HybridRecipeHintCard,
-				{ isSelected = false, cornerRadius = 12, strokeThickness = 2.2 }
+				{ isSelected = false, cornerRadius = 12, strokeThickness = 2.2, enableHover = true }
 			)
 			HybridRecipeHintLabel.Text = "Hybride standard (hérite des 6 organes)"
 			HybridRecipeHintLabel.TextColor3 = THEME.TextBody
@@ -1747,11 +1788,11 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 			RecycleSeedBtn.Text = "🔒 Favori"
 			applyButtonVariant(RecycleSeedBtn, "Muted", recOpts)
 		elseif recycleConfirmSeedKey == seedKey and os.clock() < recycleConfirmDeadline then
-			RecycleSeedBtn.Text = "CONFIRMER ♻️ ?"
+			RecycleSeedBtn.Text = "CONFIRMER ?"
 			applyButtonVariant(RecycleSeedBtn, "Red", recOpts)
 		else
 			-- Indique explicitement le double remboursement (+Cash & +1 ⚙️ Organe)
-			RecycleSeedBtn.Text = string.format("♻️ +%d $ & +1 ⚙️", refund)
+			RecycleSeedBtn.Text = string.format("Recycler +%d $", refund)
 			applyButtonVariant(RecycleSeedBtn, "Red", recOpts)
 		end
 	end
@@ -1760,7 +1801,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 	local function updateGeneRowsHighlight()
 		for slotKey, ref in pairs(geneRowRefs) do
 			local isSel = (slotKey == selectedGeneSlot)
-			PetSimMenuTheme.ApplyCardStyle(ref.row, { isSelected = isSel, cornerRadius = 11 })
+			PetSimMenuTheme.ApplyCardStyle(ref.row, { isSelected = isSel, cornerRadius = 11, enableHover = true })
 			ref.nameLbl.TextColor3 = THEME.TextDark
 			ref.valLbl.TextColor3 = if isSel then THEME.OrangeText else THEME.GreenText
 		end
@@ -1905,6 +1946,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 			accentColor = Color3.fromRGB(118, 162, 212),
 			cornerRadius = 12,
 			strokeThickness = if isInitSelected then 3.0 else 2.4,
+			enableHover = true,
 		})
 
 		local ratio = Instance.new("UIAspectRatioConstraint")
@@ -2067,7 +2109,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 				then activeCounterSpec.reasonText
 				else ("Débloque " .. recName .. " en Boutique ou choisis un donneur")
 			GraftPreviewLabel.Text =
-				string.format('<font color="#0B66B2">🛡️ Contre conseillé (%s) :</font> %s', recName, reasonStr)
+				string.format('<font color="#0B66B2">Contre conseillé (%s) :</font> %s', recName, reasonStr)
 			return
 		end
 
@@ -2094,7 +2136,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 				elseif selectedOrganSlot == "Head" then
 					currentStatNote = string.format("✨ %s", tostring(curStats.element or "Neutre"))
 				elseif selectedOrganSlot == "Hat" then
-					currentStatNote = string.format("👑 %s", tostring(curStats.traitSpecial or "Aucun"))
+					currentStatNote = tostring(curStats.traitSpecial or "Aucun")
 				end
 			end
 		end
@@ -2126,7 +2168,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 			applyResponsiveStageLayout()
 		end
 		if vouchers > 0 then
-			DnaVoucherLabel.Text = string.format("🎟️ -50%% CASH (×%d)", vouchers)
+			DnaVoucherLabel.Text = string.format("BON -50%% CASH (x%d)", vouchers)
 		end
 
 		local btnOpts = { cornerRadius = 12, strokeThickness = 2.6, minTextSize = 9, maxTextSize = 16 }
@@ -2159,7 +2201,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 			applyButtonVariant(GraftConfirmBtn, "Cyan", btnOpts)
 			GraftConfirmBtn.Active = true
 		elseif organParts < activePartsCost then
-			GraftConfirmBtn.Text = string.format("ORGANES REQUIS  (%d/%d ⚙)", organParts, activePartsCost)
+			GraftConfirmBtn.Text = string.format("ORGANES REQUIS (%d/%d)", organParts, activePartsCost)
 			applyButtonVariant(GraftConfirmBtn, "Red", btnOpts)
 			GraftConfirmBtn.Active = true
 		elseif cash < activeCashCost then
@@ -2169,7 +2211,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		else
 			if activePartsCost > 0 then
 				GraftConfirmBtn.Text =
-					string.format("GREFFER / FUSER  (%d $ + %d ⚙%s)", activeCashCost, activePartsCost, discountNote)
+					string.format("GREFFER / FUSER (%d $ + %d Org.%s)", activeCashCost, activePartsCost, discountNote)
 			else
 				GraftConfirmBtn.Text =
 					string.format("GREFFER / FUSER  (%d $ • Stock%s)", activeCashCost, discountNote)
@@ -2188,7 +2230,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		local vouchers = getDnaVoucherCount(state)
 		DnaVoucherBadge.Visible = vouchers > 0 and selectedMachineSeedKey ~= nil
 		if vouchers > 0 then
-			DnaVoucherLabel.Text = string.format("🎟️ -50%% CASH (×%d)", vouchers)
+			DnaVoucherLabel.Text = string.format("BON -50%% CASH (x%d)", vouchers)
 		end
 
 		applyResponsiveStageLayout()
@@ -2215,6 +2257,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 				accentColor = if isGrafted then THEME.GreenAccent else Color3.fromRGB(118, 162, 212),
 				cornerRadius = 12,
 				strokeThickness = if isGolden then 3.0 else 2.4,
+				enableHover = true,
 			})
 			setConnectorStyle(
 				ref.connector,
@@ -2224,7 +2267,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 
 			ref.slotLabelStroke.Enabled = false
 			if isPreviewSlot and previewCandidateSpecies then
-				ref.slotLabel.Text = "👁 " .. getShortSpeciesName(previewCandidateSpecies)
+				ref.slotLabel.Text = getShortSpeciesName(previewCandidateSpecies)
 				ref.slotLabel.TextColor3 = THEME.TextDark
 				ref.graftDot.BackgroundColor3 = THEME.GoldAccent
 				ref.graftDot.Visible = true
@@ -2631,7 +2674,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		rowBtn.AutoButtonColor = false
 		rowBtn.ZIndex = 24
 		rowBtn.Parent = SeedListScroll
-		PetSimMenuTheme.ApplyCardStyle(rowBtn, { cornerRadius = 11 })
+		PetSimMenuTheme.ApplyCardStyle(rowBtn, { cornerRadius = 11, enableHover = true })
 		local rowContent = createPaddedContent(rowBtn, 4, 8, 4, 6)
 
 		local arrowLbl = Instance.new("TextLabel")
@@ -2779,6 +2822,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 			rarity = item.rarity,
 			isSelected = item.isSelected,
 			cornerRadius = 11,
+			enableHover = true,
 		})
 		w.arrowLbl.Visible = false
 		bindMachinePortrait(item.baseSpeciesId, w.img, w.fb, w.fbTxt)
@@ -2970,7 +3014,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 				row.BackgroundColor3 = THEME.CardTop
 				row.ZIndex = 24
 				row.Parent = GenesAndBankScroll
-				PetSimMenuTheme.ApplyCardStyle(row, { isSelected = isGeneSel, cornerRadius = 11 })
+				PetSimMenuTheme.ApplyCardStyle(row, { isSelected = isGeneSel, cornerRadius = 11, enableHover = true })
 				local geneRowContent = createPaddedContent(row, 6, 8, 6, 8)
 
 				Skin.CreateIcon("Organs", organKey, {
@@ -3151,7 +3195,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 				pCard.BackgroundColor3 = THEME.CardTop
 				pCard.ZIndex = 24
 				pCard.Parent = GenesAndBankScroll
-				PetSimMenuTheme.ApplyCardStyle(pCard, { rarity = entryRarity, cornerRadius = 11 })
+				PetSimMenuTheme.ApplyCardStyle(pCard, { rarity = entryRarity, cornerRadius = 11, enableHover = true })
 				local pCardContent = createPaddedContent(pCard, 6, 8, 6, 8)
 
 				createSpeciesPortrait(
@@ -3240,7 +3284,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 				recycleLootBtn.Font = Enum.Font.GothamBlack
 				recycleLootBtn.TextScaled = true
 				recycleLootBtn.TextColor3 = WHITE_TEXT
-				recycleLootBtn.Text = string.format("♻️ +%d$", tonumber(entry.recycleRefund) or 35)
+				recycleLootBtn.Text = string.format("+%d $", tonumber(entry.recycleRefund) or 35)
 				recycleLootBtn.ZIndex = 25
 				recycleLootBtn.Parent = btnRow
 				addTextSizeConstraint(recycleLootBtn, 9, 11)
@@ -3268,7 +3312,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 		bankHdr.TextSize = 12
 		bankHdr.TextXAlignment = Enum.TextXAlignment.Left
 		bankHdr.TextColor3 = THEME.CyanText
-		bankHdr.Text = string.format("🧪 Banque de Gènes (%d/20)", bankCount)
+		bankHdr.Text = string.format("Banque de Gènes (%d/20)", bankCount)
 		bankHdr.ZIndex = 24
 		bankHdr.Parent = GenesAndBankScroll
 
@@ -3294,7 +3338,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 				bankBtn.AutoButtonColor = false
 				bankBtn.ZIndex = 24
 				bankBtn.Parent = GenesAndBankScroll
-				PetSimMenuTheme.ApplyCardStyle(bankBtn, { cornerRadius = 11 })
+				PetSimMenuTheme.ApplyCardStyle(bankBtn, { cornerRadius = 11, enableHover = true })
 				local bankContent = createPaddedContent(bankBtn, 4, 10, 4, 8)
 
 				Skin.CreateIcon("Organs", bankOrganKey, {
@@ -3396,6 +3440,13 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 			refreshMachinePanel()
 			syncExplodeButton()
 			flashGraftSuccess(action == "Hybrid")
+			local shakePreset = if action == "Hybrid" then "Explosion" else "SmallHit"
+			if VFXCore and type(VFXCore.TriggerPresetShake) == "function" then
+				VFXCore.TriggerPresetShake(shakePreset)
+			end
+			if ClientUIStore and type(ClientUIStore.SetLastShakePreset) == "function" then
+				ClientUIStore.SetLastShakePreset(shakePreset)
+			end
 			local mult = math.clamp(intensity, 0.45, 1.55)
 			playScaleBounce(GraftBtnScale, 1 + 0.07 * mult, 0.22)
 			local slotRef = radialSlotRefs[changedSlot]
@@ -3550,7 +3601,7 @@ function MachineUI.Init(ctx: ClientContext): MachineController
 					end
 				end
 				if type(counterSpec.reasonText) == "string" and counterSpec.reasonText ~= "" then
-					ctx.ShowToast("🛡️ Contre conseillé : " .. counterSpec.reasonText, COLORS.AccentGold, 3.2)
+					ctx.ShowToast("Contre conseillé : " .. counterSpec.reasonText, COLORS.AccentGold, 3.2)
 				end
 			else
 				activeCounterSpec = nil

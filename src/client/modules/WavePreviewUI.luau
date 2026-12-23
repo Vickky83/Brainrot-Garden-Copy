@@ -138,6 +138,16 @@ function WavePreviewUI.Init(ctx: ClientContext): WavePreviewController
 	responsiveScale.Scale = 1
 	responsiveScale.Parent = WavePreviewCard
 
+	local wavePreviewAnimScale = Instance.new("UIScale")
+	wavePreviewAnimScale.Name = "WavePreviewAnimScale"
+	wavePreviewAnimScale.Scale = 1
+	wavePreviewAnimScale.Parent = WavePreviewCard
+	cardTrove:Add(function()
+		if type(PetSimMenuTheme.SpringStop) == "function" then
+			PetSimMenuTheme.SpringStop(wavePreviewAnimScale, "Scale")
+		end
+	end)
+
 	local isCompactViewport = false
 	local Content: Frame
 	local contentPadding: UIPadding
@@ -152,6 +162,7 @@ function WavePreviewUI.Init(ctx: ClientContext): WavePreviewController
 		local cam = Workspace.CurrentCamera
 		local vpY = if cam and cam.ViewportSize.Y > 0 then cam.ViewportSize.Y else 1080
 		isCompactViewport = vpY > 0 and vpY < 450
+		local isLargeDesktop = vpY >= 1300
 
 		if ToggleBtn and Body then
 			ToggleBtn.Text = "X"
@@ -168,9 +179,15 @@ function WavePreviewUI.Init(ctx: ClientContext): WavePreviewController
 		WavePreviewCard.AnchorPoint = Vector2.new(0.5, 0.5)
 		WavePreviewCard.Position = UDim2.fromScale(0.5, 0.5)
 		WavePreviewCard.AutomaticSize = Enum.AutomaticSize.Y
-		WavePreviewCard.Size = if isCompactViewport then UDim2.fromOffset(320, 0) else UDim2.fromOffset(380, 0)
+		WavePreviewCard.Size = if isCompactViewport
+			then UDim2.fromOffset(320, 0)
+			elseif isLargeDesktop then UDim2.fromOffset(480, 0)
+			else UDim2.fromOffset(380, 0)
 		sizeConstraint.MinSize = if isCompactViewport then Vector2.new(300, 0) else Vector2.new(340, 0)
-		sizeConstraint.MaxSize = if isCompactViewport then Vector2.new(350, 260) else Vector2.new(420, 320)
+		sizeConstraint.MaxSize = if isCompactViewport
+			then Vector2.new(350, 260)
+			elseif isLargeDesktop then Vector2.new(520, 380)
+			else Vector2.new(420, 320)
 		if AccentBar then
 			AccentBar.Visible = true
 		end
@@ -560,6 +577,10 @@ function WavePreviewUI.Init(ctx: ClientContext): WavePreviewController
 
 	local function closePreview()
 		isManuallyOpen = false
+		if type(PetSimMenuTheme.SpringStop) == "function" then
+			PetSimMenuTheme.SpringStop(wavePreviewAnimScale, "Scale")
+		end
+		wavePreviewAnimScale.Scale = 1
 		WavePreviewCard.Visible = false
 	end
 
@@ -567,12 +588,22 @@ function WavePreviewUI.Init(ctx: ClientContext): WavePreviewController
 		local st = ctx.GetState()
 		if typeof(st) ~= "table" or st.waveActive == true or st.gameOver == true then
 			isManuallyOpen = false
+			if type(PetSimMenuTheme.SpringStop) == "function" then
+				PetSimMenuTheme.SpringStop(wavePreviewAnimScale, "Scale")
+			end
+			wavePreviewAnimScale.Scale = 1
 			WavePreviewCard.Visible = false
 			return
 		end
+		local wasVisible = WavePreviewCard.Visible
 		isManuallyOpen = true
 		isCollapsed = false
 		refresh()
+		if not wasVisible and WavePreviewCard.Visible then
+			if type(PetSimMenuTheme.AnimatePopoverOpen) == "function" then
+				PetSimMenuTheme.AnimatePopoverOpen(wavePreviewAnimScale)
+			end
+		end
 	end
 
 	local function togglePreview()

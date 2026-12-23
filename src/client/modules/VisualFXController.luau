@@ -879,6 +879,11 @@ function VisualFXController.Init(ctx: VisualFXContext)
 		bannerScale.Scale = 1
 		bannerScale.Parent = banner
 
+		local bannerAnimScale = Instance.new("UIScale")
+		bannerAnimScale.Name = "BannerAnimScale"
+		bannerAnimScale.Scale = 1
+		bannerAnimScale.Parent = banner
+
 		local title = Instance.new("TextLabel")
 		title.BackgroundTransparency = 1
 		title.Size = UDim2.new(1, 0, 0, 30)
@@ -914,12 +919,17 @@ function VisualFXController.Init(ctx: VisualFXContext)
 			and PetSimMenuTheme.IsReducedMotion()
 		if reducedBanner then
 			banner.Position = UDim2.new(0.5, 0, 0, targetTopY)
+			bannerAnimScale.Scale = 1
 		else
-			-- Entrée bannière 0.24s Quart Out, sortie plus courte 0.18s Quad Out
+			-- Entrée bannière : slide Quart Out 0.24s + ressort spr 0.94 -> 1.0 (sortie courte 0.18s conservée)
 			banner.Position = UDim2.new(0.5, 0, 0, math.max(48, targetTopY - 12))
 			TweenService:Create(banner, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
 				Position = UDim2.new(0.5, 0, 0, targetTopY),
 			}):Play()
+			if PetSimMenuTheme and type(PetSimMenuTheme.SpringTarget) == "function" then
+				bannerAnimScale.Scale = 0.94
+				PetSimMenuTheme.SpringTarget(bannerAnimScale, 0.78, 6.5, { Scale = 1 })
+			end
 		end
 
 		task.delay(3.0, function()

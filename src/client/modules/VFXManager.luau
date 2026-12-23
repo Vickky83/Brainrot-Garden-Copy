@@ -34,6 +34,36 @@ local VFXZombieStatus = (require :: any)(script.Parent:WaitForChild("VFXZombieSt
 local VFXAbilities = (require :: any)(script.Parent:WaitForChild("VFXAbilities"))
 local VFXOrbFlightAndPlotWatchers = (require :: any)(script.Parent:WaitForChild("VFXOrbFlightAndPlotWatchers"))
 local VFXWeedController = (require :: any)(script.Parent:WaitForChild("VFXWeedController"))
+local ClientUIStore: any = nil
+do
+	local storeMod = script.Parent:FindFirstChild("ClientUIStore")
+	if storeMod and storeMod:IsA("ModuleScript") then
+		local ok, loaded = pcall(require, storeMod)
+		if ok then
+			ClientUIStore = loaded
+		end
+	end
+end
+
+local COMBO_WINDOW_SEC = 3.0
+local _combatComboCount = 0
+local _combatComboLastClock = 0
+
+local function recordCombatComboHit()
+	if not ClientUIStore or type(ClientUIStore.TriggerCombo) ~= "function" then
+		return
+	end
+	local now = os.clock()
+	if (now - _combatComboLastClock) > COMBO_WINDOW_SEC then
+		_combatComboCount = 1
+	else
+		_combatComboCount += 1
+	end
+	_combatComboLastClock = now
+	if _combatComboCount >= 3 then
+		ClientUIStore.TriggerCombo(_combatComboCount, 3.2)
+	end
+end
 
 export type VFXQuality = VFXCore.VFXQuality
 export type CombatVFXEvent = VFXCore.CombatVFXEvent
@@ -234,6 +264,7 @@ function VFXManager.PlayCombatEvent(ev: CombatVFXEvent)
 		if not VFXCore.isWithinDistance(pos) then
 			return
 		end
+		recordCombatComboHit()
 		AudioManager.PlayCombatEvent("X", pos, { e = ev.e, sp = ev.sp, z = zTypeStr, r = ev.r })
 		VFXZombieStatus.flashZombieNearPos(pos, "Crit")
 		if
@@ -253,6 +284,7 @@ function VFXManager.PlayCombatEvent(ev: CombatVFXEvent)
 		if not VFXCore.isWithinDistance(pos) then
 			return
 		end
+		recordCombatComboHit()
 		AudioManager.PlayCombatEvent("Crit", pos, { e = ev.e, sp = ev.sp, z = zTypeStr })
 		VFXZombieStatus.flashZombieNearPos(pos, "Crit")
 		if
@@ -272,6 +304,7 @@ function VFXManager.PlayCombatEvent(ev: CombatVFXEvent)
 		if not VFXCore.isWithinDistance(pos) then
 			return
 		end
+		recordCombatComboHit()
 		AudioManager.PlayCombatEvent("D", pos, { e = ev.e, sp = ev.sp, z = zTypeStr })
 		if not VFXCore.tryAcquireBudget(true) then
 			return
