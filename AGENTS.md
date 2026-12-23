@@ -26,9 +26,13 @@ Toujours lire le `SKILL.md` correspondant **avant** d'implémenter ou de revoir 
 | **Animations UI, micro-interactions, ressorts, transitions, feedback tactile** | `.agents/skills/roblox-ui-motion/SKILL.md` |
 | **Revue / audit UI & motion (mobile, desktop, anti-tofu, anti-AI slop)** | `.agents/skills/roblox-ui-review/SKILL.md` |
 | **Choix / intégration de librairies Roblox open-source (`spr`, `FastCast2`, `Zap`, `Charm`, `Vide`, `Iris`, `Jest`, etc.)** | `.agents/skills/roblox-combat-systems/SKILL.md` |
+| **Plafonds plateforme Roblox, perf mobile/device, monétisation/Policy, publication, live-ops, diagnostic bug & patterns système (45 fiches à la demande)** | `.agents/skills/roblox-best-practices/SKILL.md` *(mode **Adaptive** : les conventions projet Brainrot Garden `--!strict`, commentaires FR, `Trove`, `PetSimMenuTheme` et `roblox-ui-*` restent prioritaires)* |
+| **Connexion MCP Roblox Studio, boucle playtest-and-verify & skills internes Studio (`rbx-debug`, `rbx-perf-profiling`, etc.)** | `.agents/skills/roblox-agent-studio/SKILL.md` |
+| **Vérification sans Studio (`rbx_check.py` : Rojo, Selene, StyLua, `luau-lsp`, Lune) & CI GitHub Actions** | `.agents/skills/roblox-agent-checks/SKILL.md` |
+| **Roblox Open Cloud (`rbx_cloud.py` : Luau Execution serveur, tests Jest CI, upload/publish `.rbxl`)** | `.agents/skills/roblox-agent-cloud/SKILL.md` |
 | **Travail 3D Blender (modélisation, rig, animation, PBR, baking, export Roblox)** | `.agents/rules/regles-3d-artisan.md` **+** les skills `.agents/skills/blender-*/SKILL.md` adaptés |
 
-> **Codex :** chaque skill sous `.agents/skills/<nom>/` dispose d'un `SKILL.md` et d'un `agents/openai.yaml` (`$roblox-ui-craft`, `$roblox-ui-motion`, `$roblox-ui-review`, `$roblox-combat-systems`, `$roblox-ui`, `$roblox-luau`, `$roblox-networking-security`, `$roblox-brainrot-garden`, `$blender-*`).
+> **Codex :** chaque skill sous `.agents/skills/<nom>/` dispose d'un `SKILL.md` et d'un `agents/openai.yaml` (`$roblox-ui-craft`, `$roblox-ui-motion`, `$roblox-ui-review`, `$roblox-combat-systems`, `$roblox-ui`, `$roblox-luau`, `$roblox-networking-security`, `$roblox-brainrot-garden`, `$roblox-best-practices`, `$roblox-agent-studio`, `$roblox-agent-checks`, `$roblox-agent-cloud`, `$blender-*`).
 
 ---
 

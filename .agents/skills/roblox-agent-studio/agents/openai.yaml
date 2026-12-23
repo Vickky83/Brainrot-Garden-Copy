@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox Studio MCP"
+  short_description: "Connect safely to Roblox Studio built-in MCP server, run playtest-and-verify loops, and call Roblox internal Studio skills"
+  default_prompt: "Use $roblox-agent-studio to connect to Roblox Studio via MCP, verify with list_roblox_studios, and run a playtest-and-verify loop."

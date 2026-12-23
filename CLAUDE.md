@@ -11,6 +11,8 @@ Charger le `SKILL.md` adapté à la tâche avant de coder :
 - **Réseau & Sécurité :** `.agents/skills/roblox-networking-security/SKILL.md`
 - **UI, Craft Anti-AI Slop, Motion & Audit :** `.agents/skills/roblox-ui/SKILL.md`, `.agents/skills/roblox-ui-craft/SKILL.md`, `.agents/skills/roblox-ui-motion/SKILL.md`, `.agents/skills/roblox-ui-review/SKILL.md`
 - **Librairies open-source Roblox :** `.agents/skills/roblox-combat-systems/SKILL.md`
+- **Plafonds Roblox, perf device, monétisation, diagnostic & patterns (45 fiches, mode Adaptive) :** `.agents/skills/roblox-best-practices/SKILL.md`
+- **Studio MCP, checks headless (`rbx_check.py`) & Open Cloud (`rbx_cloud.py`) :** `.agents/skills/roblox-agent-studio/SKILL.md`, `.agents/skills/roblox-agent-checks/SKILL.md`, `.agents/skills/roblox-agent-cloud/SKILL.md`
 - **Blender 5.3 / 3D :** `.agents/rules/regles-3d-artisan.md` + `.agents/skills/blender-*/SKILL.md`
 
 ## Règles rapides

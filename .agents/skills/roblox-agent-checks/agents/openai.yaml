@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox Checks (No Studio)"
+  short_description: "Run rojo build/sourcemap, selene, stylua, luau-lsp, and Lune checks via rbx_check.py JSON report and CI workflow"
+  default_prompt: "Use $roblox-agent-checks to verify Roblox Luau code without Studio using rbx_check.py and report pass/fail/skip counts."

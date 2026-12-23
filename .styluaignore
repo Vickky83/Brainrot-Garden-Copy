@@ -1,2 +1,5 @@
 # Ignorer les tables de clips d'animation compactées (évite l'expansion à 3800+ lignes)
 src/shared/PlantAnimationClips.luau
+# Ignorer les 12 packages Roblox tiers vendored (ne jamais reformater)
+src/shared/Packages/**
+

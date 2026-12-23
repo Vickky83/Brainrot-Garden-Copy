@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox Open Cloud"
+  short_description: "Run headless Luau Execution, Jest Roblox engine tests in CI, and place uploads via rbx_cloud.py safely"
+  default_prompt: "Use $roblox-agent-cloud to run headless Luau on Roblox servers, execute Jest CI tests, or upload a place version with rbx_cloud.py."

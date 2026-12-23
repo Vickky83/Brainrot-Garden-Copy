@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roblox Best Practices Router"
+  short_description: "On-demand router to 45 Roblox reference sheets (platform limits, device perf, monetization policy, publishing, diagnosis, system patterns)"
+  default_prompt: "Use $roblox-best-practices in Adaptive Mode (preserving Brainrot Garden project conventions) to consult platform ceilings, device budgets, monetization policy, diagnosis, or system patterns."
